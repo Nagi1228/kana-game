@@ -600,6 +600,7 @@
   let currentUser = null;
   let state = null;
   let isTransitioning = false;
+  let questionShownAt = 0;
 
   function showToast(msg) {
     const el = document.getElementById('toast');
@@ -801,6 +802,7 @@
       grid.appendChild(btn);
     });
     document.getElementById('btnIdk').disabled = false;
+    questionShownAt = performance.now();
     isTransitioning = false;
   }
 
@@ -821,12 +823,19 @@
     });
     document.getElementById('btnIdk').disabled = true;
 
+    const optionsText = Array.isArray(q.options) ? q.options : [];
+    const chosenText = (chosenIndex >= 0 && chosenIndex < optionsText.length) ? (optionsText[chosenIndex] || '') : '';
+    const elapsedMs = questionShownAt > 0 ? Math.max(0, Math.round(performance.now() - questionShownAt)) : 0;
+
     state.answers.push({
       word_id: q.word_id,
       band: itemBand,
       chosen_index: chosenIndex,
       correct_index: q.correct_index,
-      is_correct: isCorrect
+      is_correct: isCorrect,
+      chosen_text: chosenText,
+      options_text: optionsText,
+      elapsed_ms: elapsedMs
     });
 
     if (!isCorrect) {
