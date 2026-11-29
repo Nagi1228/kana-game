@@ -444,17 +444,24 @@ select.deck-pick:focus { border-color: var(--accent); }
 
       if (sbClient) {
         try {
-          const { data, error } = await sbClient
-            .from('words')
-            .select('lesson_id')
-            .eq('book_id', bId)
-            .eq('grade_id', gId);
+          let from = 0;
+          const pageSize = 1000;
+          while (true) {
+            const { data, error } = await sbClient
+              .from('words')
+              .select('lesson_id')
+              .eq('book_id', bId)
+              .eq('grade_id', gId)
+              .order('id', { ascending: true })
+              .range(from, from + pageSize - 1);
 
-          if (!error && data) {
-            totalGradeWords = data.length;
+            if (error || !data || data.length === 0) break;
+            totalGradeWords += data.length;
             data.forEach(row => {
               lessonCountsMap[row.lesson_id] = (lessonCountsMap[row.lesson_id] || 0) + 1;
             });
+            if (data.length < pageSize) break;
+            from += pageSize;
           }
         } catch (e) {
           console.warn('统计整册词数失败:', e);
@@ -839,8 +846,21 @@ select.deck-pick:focus { border-color: var(--accent); }
 
     async function exportBackupJSON() {
       showToast('正在提取云端词库数据...');
-      const { data, error } = await sbClient.from('words').select('*');
-      if (error) return alert('导出失败: ' + error.message);
+      let data = [];
+      let from = 0;
+      const pageSize = 1000;
+      while (true) {
+        const { data: page, error } = await sbClient
+          .from('words')
+          .select('*')
+          .order('id', { ascending: true })
+          .range(from, from + pageSize - 1);
+        if (error) return alert('导出失败: ' + error.message);
+        if (!page || page.length === 0) break;
+        data = data.concat(page);
+        if (page.length < pageSize) break;
+        from += pageSize;
+      }
 
       const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');

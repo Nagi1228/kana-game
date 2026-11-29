@@ -935,6 +935,14 @@
         { id: 'pep_sr_b2', name: '必修二', lessons: makeLessons('pep_sr_b2', 4, 5) },
         { id: 'pep_sr_b3', name: '必修三', lessons: makeLessons('pep_sr_b3', 4, 9) }
       ]
+    },
+    {
+      id: 'jlpt', name: 'JLPT',
+      children: [
+        { id: 'jlpt_n5', name: 'N5', lessons: makeLessons('jlpt_n5', 25) },
+        { id: 'jlpt_n4', name: 'N4', lessons: makeLessons('jlpt_n4', 23) },
+        { id: 'jlpt_n3', name: 'N3', lessons: makeLessons('jlpt_n3', 54) }
+      ]
     }
   ];
 
@@ -1015,17 +1023,24 @@
 
     if (sbClient) {
       try {
-        const { data, error } = await sbClient
-          .from('words')
-          .select('lesson_id')
-          .eq('book_id', bId)
-          .eq('grade_id', gId);
+        let from = 0;
+        const pageSize = 1000;
+        while (true) {
+          const { data, error } = await sbClient
+            .from('words')
+            .select('lesson_id')
+            .eq('book_id', bId)
+            .eq('grade_id', gId)
+            .order('id', { ascending: true })
+            .range(from, from + pageSize - 1);
 
-        if (!error && data) {
-          totalGradeWords = data.length;
+          if (error || !data || data.length === 0) break;
+          totalGradeWords += data.length;
           data.forEach(row => {
             countsMap[row.lesson_id] = (countsMap[row.lesson_id] || 0) + 1;
           });
+          if (data.length < pageSize) break;
+          from += pageSize;
         }
       } catch (e) {
         console.warn('统计词数异常:', e);
@@ -1036,6 +1051,7 @@
 
     grade.lessons.forEach(l => {
       const count = countsMap[l.id] || 0;
+      if (bId === 'jlpt' && count === 0) return;
       lSel.innerHTML += `<option value="${l.id}" data-count="${count}">${l.name} (${count}词)</option>`;
     });
 
