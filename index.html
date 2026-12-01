@@ -299,6 +299,24 @@
   .tag { padding: 3px 10px; border-radius: 999px; background: var(--field); color: var(--muted); font-size: 11.5px; font-weight: 600; }
   .mode-foot .icon { color: var(--muted); transition: transform .25s ease, color .2s; }
   .mode-card:hover .mode-foot .icon { transform: translateX(4px); color: var(--accent); }
+  body.lessons-loading .mode-card,
+  body.lessons-loading .srs-banner,
+  body.lessons-loading .stat-col-clickable,
+  body.lessons-loading .nav-link[onclick*="openFlashcardReview"],
+  body.lessons-loading .mobile-bar button[onclick*="openFlashcardReview"] {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+  body.lessons-loading .mode-card:hover { transform: none; border-color: var(--line); box-shadow: none; }
+  .lesson-loading-hint {
+    display: none;
+    margin-left: 6px;
+    font-size: 11.5px;
+    font-weight: 400;
+    color: var(--muted);
+    opacity: 0.75;
+  }
+  body.lessons-loading .lesson-loading-hint { display: inline; }
 
   .footer { padding: 56px 0 40px; text-align: center; font-size: 12.5px; color: var(--muted); }
   .footer a { color: var(--muted); text-decoration: none; margin: 0 6px; transition: color 0.15s; }
@@ -583,7 +601,7 @@
           </div>
         </div>
         <div class="field">
-          <label for="lessonSelect">章节 / 课时</label>
+          <label for="lessonSelect">章节 / 课时 <span class="lesson-loading-hint" id="lessonLoadingHint" aria-live="polite">课次加载中…</span></label>
           <div class="select-wrap">
             <select id="lessonSelect" onchange="onLessonSelectChange()"></select>
             <svg class="icon" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
@@ -942,7 +960,8 @@
         { id: 'jlpt_n5', name: 'N5', lessons: makeLessons('jlpt_n5', 25) },
         { id: 'jlpt_n4', name: 'N4', lessons: makeLessons('jlpt_n4', 23) },
         { id: 'jlpt_n3', name: 'N3', lessons: makeLessons('jlpt_n3', 54) },
-        { id: 'jlpt_n2', name: 'N2', lessons: makeLessons('jlpt_n2', 64) }
+        { id: 'jlpt_n2', name: 'N2', lessons: makeLessons('jlpt_n2', 64) },
+        { id: 'jlpt_n1', name: 'N1', lessons: makeLessons('jlpt_n1', 103) }
       ]
     }
   ];
@@ -1007,7 +1026,16 @@
     onGradeChange(isInitial);
   }
 
+  let gradeReqSeq = 0;
+  let isLessonsLoading = false;
+
+  function setLessonsLoading(loading) {
+    isLessonsLoading = loading;
+    document.body.classList.toggle('lessons-loading', loading);
+  }
+
   async function onGradeChange(isInitial = false) {
+    const reqSeq = ++gradeReqSeq;
     const bId = document.getElementById('bookSelect').value;
     const gId = document.getElementById('gradeSelect').value;
     localStorage.setItem('tangogo_pref_grade', gId);
@@ -1015,55 +1043,70 @@
     const book = CURRICULUM.find(b => b.id === bId);
     const grade = book ? book.children.find(g => g.id === gId) : null;
     const lSel = document.getElementById('lessonSelect');
-    lSel.innerHTML = '';
 
-    if (!grade) return;
+    if (!grade) {
+      lSel.innerHTML = '';
+      setLessonsLoading(false);
+      return;
+    }
 
+    setLessonsLoading(true);
     let countsMap = {};
     let totalGradeWords = 0;
 
-    if (sbClient) {
-      try {
-        let from = 0;
-        const pageSize = 1000;
-        while (true) {
-          const { data, error } = await sbClient
-            .from('words')
-            .select('lesson_id')
-            .eq('book_id', bId)
-            .eq('grade_id', gId)
-            .order('id', { ascending: true })
-            .range(from, from + pageSize - 1);
+    try {
+      if (sbClient) {
+        try {
+          let from = 0;
+          const pageSize = 1000;
+          while (true) {
+            const { data, error } = await sbClient
+              .from('words')
+              .select('lesson_id')
+              .eq('book_id', bId)
+              .eq('grade_id', gId)
+              .order('id', { ascending: true })
+              .range(from, from + pageSize - 1);
 
-          if (error || !data || data.length === 0) break;
-          totalGradeWords += data.length;
-          data.forEach(row => {
-            countsMap[row.lesson_id] = (countsMap[row.lesson_id] || 0) + 1;
-          });
-          if (data.length < pageSize) break;
-          from += pageSize;
+            if (reqSeq !== gradeReqSeq) return;
+            if (error || !data || data.length === 0) break;
+            totalGradeWords += data.length;
+            data.forEach(row => {
+              countsMap[row.lesson_id] = (countsMap[row.lesson_id] || 0) + 1;
+            });
+            if (data.length < pageSize) break;
+            from += pageSize;
+          }
+        } catch (e) {
+          console.warn('统计词数异常:', e);
         }
-      } catch (e) {
-        console.warn('统计词数异常:', e);
+      }
+
+      if (reqSeq !== gradeReqSeq) return;
+
+      let optionsHtml = '';
+      grade.lessons.forEach(l => {
+        const count = countsMap[l.id] || 0;
+        if (bId === 'jlpt' && count === 0) return;
+        optionsHtml += `<option value="${l.id}" data-count="${count}">${l.name} (${count}词)</option>`;
+      });
+
+      lSel.innerHTML = optionsHtml;
+      tweenNumber(document.getElementById('statTotal'), totalGradeWords);
+
+      if (isInitial) {
+        const savedLesson = localStorage.getItem('tangogo_pref_lesson');
+        if (savedLesson && Array.from(lSel.options).some(o => o.value === savedLesson)) {
+          lSel.value = savedLesson;
+        }
+      }
+
+      onLessonSelectChange();
+    } finally {
+      if (reqSeq === gradeReqSeq) {
+        setLessonsLoading(false);
       }
     }
-
-    tweenNumber(document.getElementById('statTotal'), totalGradeWords);
-
-    grade.lessons.forEach(l => {
-      const count = countsMap[l.id] || 0;
-      if (bId === 'jlpt' && count === 0) return;
-      lSel.innerHTML += `<option value="${l.id}" data-count="${count}">${l.name} (${count}词)</option>`;
-    });
-
-    if (isInitial) {
-      const savedLesson = localStorage.getItem('tangogo_pref_lesson');
-      if (savedLesson && grade.lessons.some(l => l.id === savedLesson)) {
-        lSel.value = savedLesson;
-      }
-    }
-
-    onLessonSelectChange();
   }
 
   function onLessonSelectChange() {
@@ -1078,14 +1121,26 @@
 
   /* 打开闪卡复习页 */
   function openFlashcardReview() {
-    const book = document.getElementById('bookSelect').value || 'pep_jr';
-    const grade = document.getElementById('gradeSelect').value || 'pep_jr_7';
-    const lesson = document.getElementById('lessonSelect').value || 'pep_jr_7_intro1';
+    if (isLessonsLoading) {
+      showToast('课次加载中，请稍候');
+      return;
+    }
+    const book = document.getElementById('bookSelect').value;
+    const grade = document.getElementById('gradeSelect').value;
+    const lesson = document.getElementById('lessonSelect').value;
+    if (!book || !grade || !lesson) {
+      showToast('请先等待课次加载完成');
+      return;
+    }
     window.location.href = `flashcard.html?book=${encodeURIComponent(book)}&grade=${encodeURIComponent(grade)}&lesson=${encodeURIComponent(lesson)}`;
   }
 
   /* 启动四个游戏玩法 */
   function startGame(modeName) {
+    if (isLessonsLoading) {
+      showToast('课次加载中，请稍候');
+      return;
+    }
     const routes = {
       '拼词模式': 'puzzle.html',
       '落字模式': 'blocks.html',
@@ -1099,6 +1154,10 @@
     const book = document.getElementById('bookSelect').value;
     const grade = document.getElementById('gradeSelect').value;
     const lesson = document.getElementById('lessonSelect').value;
+    if (!book || !grade || !lesson) {
+      showToast('请先等待课次加载完成');
+      return;
+    }
 
     window.location.href = `${target}?book=${encodeURIComponent(book)}&grade=${encodeURIComponent(grade)}&lesson=${encodeURIComponent(lesson)}`;
   }
