@@ -338,7 +338,7 @@
 
 <main class="stage">
   <!-- 加载态 -->
-  <div id="loadingBox" style="color:var(--muted); font-weight:600;">正在加载 FSRS 复习队列...</div>
+  <div id="loadingBox" style="color:var(--muted); font-weight:600;">词库加载中…</div>
 
   <!-- 闪卡主体 -->
   <div class="flashcard" id="flashcard" hidden onclick="onCardSurfaceClick()">
@@ -450,6 +450,7 @@
   const currentBook = urlParams.get('book') || localStorage.getItem('tangogo_pref_book') || 'pep_jr';
   const currentGrade = urlParams.get('grade') || localStorage.getItem('tangogo_pref_grade') || 'pep_jr_7';
   const currentLesson = urlParams.get('lesson') || localStorage.getItem('tangogo_pref_lesson') || 'pep_jr_7_intro1';
+  const isGlobalScope = urlParams.get('scope') === 'all';
 
   const BOOK_NAMES = {
     'std_beg': '新版标准日本语初级',
@@ -526,16 +527,28 @@
    * 从当前选中的词库拉取候选词，并构建 FSRS 复习队列
    */
   async function buildReviewQueue() {
+    const loadingBox = document.getElementById('loadingBox');
+    if (loadingBox) {
+      loadingBox.textContent = '词库加载中…';
+      loadingBox.hidden = false;
+    }
+    document.getElementById('flashcard').hidden = true;
+    document.getElementById('doneCard').hidden = true;
+
     const now = new Date();
     const nowMs = now.getTime();
     const settings = TangogoFSRS.getSettings();
     const cardsMap = TangogoFSRS.getLocalCardsMap();
     const todayStats = getTodayReviewedStats();
 
-    // 1. 到期卡片：due <= 当前时间，按 due 升序排列
+    // 1. 到期卡片：due <= 当前时间，按 due 升序排列（仅 scope=all 时混入全局到期卡，否则仅混入当前课到期卡）
     const allCards = Object.values(cardsMap);
     const allDueCards = allCards
-      .filter(c => c.due && new Date(c.due).getTime() <= nowMs)
+      .filter(c => {
+        if (!c.due || new Date(c.due).getTime() > nowMs) return false;
+        if (isGlobalScope) return true;
+        return c.book_id === currentBook && c.grade_id === currentGrade && c.lesson_id === currentLesson;
+      })
       .sort((a, b) => new Date(a.due).getTime() - new Date(b.due).getTime());
 
     // 区分学习中(State 1/3) 与 复习中(State 2 / 0且到期)

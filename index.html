@@ -544,7 +544,7 @@
 
     <nav class="nav" id="mainNavBar" aria-label="主导航">
       <a href="#" class="active">首页</a>
-      <button class="nav-link" onclick="openFlashcardReview()">闪卡复习</button>
+      <button class="nav-link" onclick="openFlashcardReview('all')">闪卡复习</button>
       <button class="nav-link" onclick="openMistakesModal()">
         错词本 <span class="badge" id="navMistakeBadge">0</span>
       </button>
@@ -732,7 +732,7 @@
     <svg class="icon" viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v10h13V10"/></svg>
     <span>首页</span>
   </button>
-  <button onclick="openFlashcardReview()">
+  <button onclick="openFlashcardReview('all')">
     <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="5" width="14" height="14" rx="2.5"/><path d="M8 3h11a2 2 0 0 1 2 2v11"/></svg>
     <span>闪卡</span>
   </button>
@@ -1120,7 +1120,7 @@
   }
 
   /* 打开闪卡复习页 */
-  function openFlashcardReview() {
+  function openFlashcardReview(scope = '') {
     if (isLessonsLoading) {
       showToast('课次加载中，请稍候');
       return;
@@ -1132,7 +1132,8 @@
       showToast('请先等待课次加载完成');
       return;
     }
-    window.location.href = `flashcard.html?book=${encodeURIComponent(book)}&grade=${encodeURIComponent(grade)}&lesson=${encodeURIComponent(lesson)}`;
+    const scopeQuery = scope === 'all' ? '&scope=all' : '';
+    window.location.href = `flashcard.html?book=${encodeURIComponent(book)}&grade=${encodeURIComponent(grade)}&lesson=${encodeURIComponent(lesson)}${scopeQuery}`;
   }
 
   /* 启动四个游戏玩法 */
