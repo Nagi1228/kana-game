@@ -466,6 +466,7 @@
   };
 
   function getDeckTitle() {
+    if (isGlobalScope) return '今日复习';
     let lessonText = '';
     if (currentLesson.includes('_intro')) {
       lessonText = `入门单元 第${currentLesson.split('_intro')[1]}课`;
@@ -477,7 +478,8 @@
       else if (currentGrade === 'pep_sr_b3') off = 8;
       lessonText = `第${n + off}课`;
     }
-    return [BOOK_NAMES[currentBook] || currentBook, GRADE_NAMES[currentGrade] || currentGrade, lessonText].filter(Boolean).join(' · ');
+    const label = [BOOK_NAMES[currentBook] || currentBook, GRADE_NAMES[currentGrade] || currentGrade, lessonText].filter(Boolean).join(' · ');
+    return label ? `闪卡学习 · ${label}` : '闪卡学习';
   }
 
   let fsrsLib = null;
@@ -955,7 +957,9 @@
   });
 
   window.addEventListener('DOMContentLoaded', async () => {
-    document.getElementById('deckLabel').textContent = getDeckTitle();
+    const deckTitle = getDeckTitle();
+    document.getElementById('deckLabel').textContent = deckTitle;
+    document.title = `${deckTitle} · Tangogo`;
     sbClient = TangogoFSRS.getSbClient();
     if (sbClient) {
       const { data: { session } } = await sbClient.auth.getSession();

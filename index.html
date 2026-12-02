@@ -544,7 +544,9 @@
 
     <nav class="nav" id="mainNavBar" aria-label="主导航">
       <a href="#" class="active">首页</a>
-      <button class="nav-link" onclick="openFlashcardReview('all')">闪卡复习</button>
+      <button class="nav-link" onclick="openFlashcardReview('all')">
+        今日复习 <span class="badge" id="navDueBadge">0</span>
+      </button>
       <button class="nav-link" onclick="openMistakesModal()">
         错词本 <span class="badge" id="navMistakeBadge">0</span>
       </button>
@@ -612,9 +614,9 @@
       <div class="stats-bar">
         <div class="stat-col"><b id="statLesson">0</b><span>本课词数</span></div>
         <div class="stat-col"><b id="statTotal">0</b><span>本册总词数</span></div>
-        <div class="stat-col stat-col-clickable" onclick="openFlashcardReview()">
+        <div class="stat-col stat-col-clickable" onclick="openFlashcardReview('all')">
           <b id="statDue">0</b>
-          <span>待复习<a onclick="event.stopPropagation(); openFlashcardReview()">去复习</a></span>
+          <span>待复习<a onclick="event.stopPropagation(); openFlashcardReview('all')">去复习</a></span>
         </div>
       </div>
     </section>
@@ -627,14 +629,14 @@
         </div>
         <div>
           <div class="srs-banner-title">
-            闪卡复习
+            闪卡学习
             <span class="srs-pill">FSRS 间隔重复</span>
           </div>
           <div class="srs-banner-desc">智能安排到期回顾与当前课新卡记忆，键盘空格翻面、1-4 快捷评分</div>
         </div>
       </div>
       <div class="srs-cta">
-        开始复习
+        开始学习
         <svg class="icon" style="width:16px; height:16px;" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
       </div>
     </section>
@@ -734,7 +736,8 @@
   </button>
   <button onclick="openFlashcardReview('all')">
     <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="5" width="14" height="14" rx="2.5"/><path d="M8 3h11a2 2 0 0 1 2 2v11"/></svg>
-    <span>闪卡</span>
+    <span>复习</span>
+    <span class="badge" id="tabDueBadge">0</span>
   </button>
   <button onclick="openMistakesModal()">
     <svg class="icon" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg>
@@ -1034,8 +1037,84 @@
     document.body.classList.toggle('lessons-loading', loading);
   }
 
+  function getLessonCountsCache(bId, gId) {
+    try {
+      const raw = localStorage.getItem(`tangogo_lesson_counts_v1:${bId}:${gId}`);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object' || !parsed.counts || typeof parsed.counts !== 'object') return null;
+      return parsed.counts;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function setLessonCountsCache(bId, gId, countsMap) {
+    try {
+      localStorage.setItem(`tangogo_lesson_counts_v1:${bId}:${gId}`, JSON.stringify({
+        t: Date.now(),
+        counts: countsMap
+      }));
+    } catch (e) {}
+  }
+
+  async function fetchLessonCountsPaginated(bId, gId, reqSeq) {
+    const countsMap = {};
+    if (!sbClient) return countsMap;
+    try {
+      let from = 0;
+      const pageSize = 1000;
+      while (true) {
+        const { data, error } = await sbClient
+          .from('words')
+          .select('lesson_id')
+          .eq('book_id', bId)
+          .eq('grade_id', gId)
+          .order('id', { ascending: true })
+          .range(from, from + pageSize - 1);
+
+        if (reqSeq !== gradeReqSeq) return null;
+        if (error || !data || data.length === 0) break;
+        data.forEach(row => {
+          countsMap[row.lesson_id] = (countsMap[row.lesson_id] || 0) + 1;
+        });
+        if (data.length < pageSize) break;
+        from += pageSize;
+      }
+    } catch (e) {
+      console.warn('统计词数异常:', e);
+    }
+    return countsMap;
+  }
+
+  function renderLessonOptions(bId, grade, countsMap, { isInitial = false, preserveValue = '' } = {}) {
+    const lSel = document.getElementById('lessonSelect');
+    let optionsHtml = '';
+    grade.lessons.forEach(l => {
+      const count = Number(countsMap[l.id] || 0);
+      if (bId === 'jlpt' && count === 0) return;
+      optionsHtml += `<option value="${l.id}" data-count="${count}">${l.name} (${count}词)</option>`;
+    });
+
+    const totalGradeWords = Object.values(countsMap).reduce((sum, n) => sum + Number(n || 0), 0);
+    lSel.innerHTML = optionsHtml;
+    tweenNumber(document.getElementById('statTotal'), totalGradeWords);
+
+    if (preserveValue && Array.from(lSel.options).some(o => o.value === preserveValue)) {
+      lSel.value = preserveValue;
+    } else if (isInitial) {
+      const savedLesson = localStorage.getItem('tangogo_pref_lesson');
+      if (savedLesson && Array.from(lSel.options).some(o => o.value === savedLesson)) {
+        lSel.value = savedLesson;
+      }
+    }
+
+    onLessonSelectChange();
+  }
+
   async function onGradeChange(isInitial = false) {
     const reqSeq = ++gradeReqSeq;
+    const t0 = performance.now();
     const bId = document.getElementById('bookSelect').value;
     const gId = document.getElementById('gradeSelect').value;
     localStorage.setItem('tangogo_pref_grade', gId);
@@ -1050,58 +1129,54 @@
       return;
     }
 
-    setLessonsLoading(true);
-    let countsMap = {};
-    let totalGradeWords = 0;
+    const cachedCounts = getLessonCountsCache(bId, gId);
+    if (cachedCounts) {
+      renderLessonOptions(bId, grade, cachedCounts, { isInitial });
+      setLessonsLoading(false);
+      console.debug(`[Tangogo] lesson counts cache hit (${bId}/${gId}): ${(performance.now() - t0).toFixed(1)} ms`);
+    } else {
+      setLessonsLoading(true);
+    }
 
     try {
-      if (sbClient) {
-        try {
-          let from = 0;
-          const pageSize = 1000;
-          while (true) {
-            const { data, error } = await sbClient
-              .from('words')
-              .select('lesson_id')
-              .eq('book_id', bId)
-              .eq('grade_id', gId)
-              .order('id', { ascending: true })
-              .range(from, from + pageSize - 1);
-
-            if (reqSeq !== gradeReqSeq) return;
-            if (error || !data || data.length === 0) break;
-            totalGradeWords += data.length;
-            data.forEach(row => {
-              countsMap[row.lesson_id] = (countsMap[row.lesson_id] || 0) + 1;
-            });
-            if (data.length < pageSize) break;
-            from += pageSize;
-          }
-        } catch (e) {
-          console.warn('统计词数异常:', e);
-        }
+      if (!sbClient) {
+        if (!cachedCounts) renderLessonOptions(bId, grade, {}, { isInitial });
+        return;
       }
 
-      if (reqSeq !== gradeReqSeq) return;
-
-      let optionsHtml = '';
-      grade.lessons.forEach(l => {
-        const count = countsMap[l.id] || 0;
-        if (bId === 'jlpt' && count === 0) return;
-        optionsHtml += `<option value="${l.id}" data-count="${count}">${l.name} (${count}词)</option>`;
-      });
-
-      lSel.innerHTML = optionsHtml;
-      tweenNumber(document.getElementById('statTotal'), totalGradeWords);
-
-      if (isInitial) {
-        const savedLesson = localStorage.getItem('tangogo_pref_lesson');
-        if (savedLesson && Array.from(lSel.options).some(o => o.value === savedLesson)) {
-          lSel.value = savedLesson;
+      let countsMap = null;
+      let rpcErr = null;
+      const rpcStart = performance.now();
+      try {
+        const { data, error } = await sbClient.rpc('get_lesson_counts', { p_book: bId, p_grade: gId });
+        if (reqSeq !== gradeReqSeq) return;
+        if (!error && Array.isArray(data)) {
+          countsMap = {};
+          data.forEach(row => {
+            if (row && row.lesson_id) countsMap[row.lesson_id] = Number(row.word_count || 0);
+          });
+          console.debug(`[Tangogo] lesson counts RPC (${bId}/${gId}): ${(performance.now() - rpcStart).toFixed(1)} ms`);
+        } else {
+          rpcErr = error || new Error('empty rpc result');
         }
+      } catch (e) {
+        if (reqSeq !== gradeReqSeq) return;
+        rpcErr = e;
       }
 
-      onLessonSelectChange();
+      if (countsMap) {
+        setLessonCountsCache(bId, gId, countsMap);
+        const preserveValue = cachedCounts ? lSel.value : '';
+        renderLessonOptions(bId, grade, countsMap, { isInitial: !cachedCounts && isInitial, preserveValue });
+      } else {
+        console.warn(`get_lesson_counts RPC 失败，降级处理 (${bId}/${gId}):`, rpcErr);
+        if (!cachedCounts) {
+          const fallbackMap = await fetchLessonCountsPaginated(bId, gId, reqSeq);
+          if (reqSeq !== gradeReqSeq || !fallbackMap) return;
+          setLessonCountsCache(bId, gId, fallbackMap);
+          renderLessonOptions(bId, grade, fallbackMap, { isInitial });
+        }
+      }
     } finally {
       if (reqSeq === gradeReqSeq) {
         setLessonsLoading(false);
@@ -1163,13 +1238,39 @@
     window.location.href = `${target}?book=${encodeURIComponent(book)}&grade=${encodeURIComponent(grade)}&lesson=${encodeURIComponent(lesson)}`;
   }
 
+  function getGlobalDueCountSafe() {
+    try {
+      const raw = localStorage.getItem('tangogo_fsrs_cards_v1');
+      if (!raw) return 0;
+      const map = JSON.parse(raw);
+      if (!map || typeof map !== 'object') return 0;
+      const nowMs = Date.now();
+      return Object.values(map).filter(c => c && c.due && new Date(c.due).getTime() <= nowMs).length;
+    } catch (e) {
+      return null;
+    }
+  }
+
   /* 刷新首页“待复习”（今日到期卡片数）与错词本徽标 */
   function refreshDashboardCounters() {
-    const dueCount = TangogoFSRS.getDueCardsCount();
+    const dueCount = getGlobalDueCountSafe();
     const mistakes = TangogoFSRS.getMistakeFilterList();
     const mLen = mistakes.length;
 
-    tweenNumber(document.getElementById('statDue'), dueCount);
+    tweenNumber(document.getElementById('statDue'), dueCount === null ? 0 : dueCount);
+
+    const navDueBadge = document.getElementById('navDueBadge');
+    const tabDueBadge = document.getElementById('tabDueBadge');
+    const dueBadgeText = dueCount && dueCount > 99 ? '99+' : String(dueCount || 0);
+    const showDueBadge = dueCount !== null && dueCount > 0;
+    if (navDueBadge) {
+      navDueBadge.innerText = dueBadgeText;
+      navDueBadge.style.display = showDueBadge ? 'inline-block' : 'none';
+    }
+    if (tabDueBadge) {
+      tabDueBadge.innerText = dueBadgeText;
+      tabDueBadge.style.display = showDueBadge ? 'inline-block' : 'none';
+    }
 
     const navBadge = document.getElementById('navMistakeBadge');
     const tabBadge = document.getElementById('tabMistakeBadge');
@@ -1178,6 +1279,11 @@
     navBadge.style.display = mLen > 0 ? 'inline-block' : 'none';
     tabBadge.style.display = mLen > 0 ? 'inline-block' : 'none';
   }
+
+  window.addEventListener('pageshow', refreshDashboardCounters);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') refreshDashboardCounters();
+  });
 
   /* 账号与设置弹窗交互 */
   function openUserModal() {
