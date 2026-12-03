@@ -82,10 +82,14 @@
     font-size: 21px;
     font-weight: 850;
     letter-spacing: -0.02em;
-    color: var(--ink);
+    color: #193b36;
     text-decoration: none;
+    display: inline-flex;
+    align-items: center;
   }
-  .logo span { color: var(--accent); }
+  .logo span { color: #df684f; }
+  :root[data-theme="dark"] .logo { color: #F2F2F4; }
+  :root[data-theme="dark"] .logo span { color: #F07A62; }
   .back-home {
     font-size: 13px;
     font-weight: 600;
