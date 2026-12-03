@@ -49,8 +49,10 @@ body {
   background-color: var(--surface); border-bottom: 2px solid var(--border);
   box-shadow: 0 2px 12px var(--shadow); position: sticky; top: 0; z-index: 50;
 }
-.nav-logo { font-size: 1.6rem; font-weight: 900; color: var(--accent); cursor: pointer; }
-.nav-logo span { color: var(--accent-hot); }
+.nav-logo { font-size: 22px; font-weight: 850; letter-spacing: -0.02em; color: #193b36; cursor: pointer; display: inline-flex; align-items: center; }
+.nav-logo span { color: #df684f; }
+:root[data-theme="dark"] .nav-logo { color: #F2F2F4; }
+:root[data-theme="dark"] .nav-logo span { color: #F07A62; }
 .nav-deck-subtitle {
   margin-left: auto; font-size: 0.88rem; font-weight: 700; color: var(--fg2);
   background: var(--bg2); padding: 5px 14px; border-radius: 20px; border: 1.5px solid var(--border);

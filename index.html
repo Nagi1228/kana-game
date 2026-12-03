@@ -242,11 +242,13 @@
     display: flex; align-items: center; justify-content: space-between; gap: 16px;
   }
   .logo {
-    font-size: 21px; font-weight: 800; letter-spacing: -.02em; cursor: pointer;
+    font-size: 20px; font-weight: 850; letter-spacing: -0.02em; cursor: pointer;
     display: inline-flex; align-items: center; background: none; border: none; padding: 0;
   }
-  .logo .logo-tango { color: #2563eb; }
-  .logo .logo-go { color: #c2410c; }
+  .logo .logo-tango { color: #193b36; }
+  .logo .logo-go { color: #df684f; }
+  :root[data-theme="dark"] .logo .logo-tango { color: #F2F2F4; }
+  :root[data-theme="dark"] .logo .logo-go { color: #F07A62; }
 
   .nav { display: flex; align-items: center; gap: 4px; }
   .nav a, .nav button.nav-link {

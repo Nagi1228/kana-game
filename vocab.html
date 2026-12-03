@@ -53,8 +53,10 @@ body {
   box-shadow: 0 2px 12px var(--shadow);
   position: sticky; top: 0; z-index: 50;
 }
-.nav-logo { font-size: 1.6rem; font-weight: 900; color: var(--accent); cursor: pointer; }
-.nav-logo span { color: var(--accent-hot); }
+.nav-logo { font-size: 22px; font-weight: 850; letter-spacing: -0.02em; color: #193b36; cursor: pointer; display: inline-flex; align-items: center; }
+.nav-logo span { color: #df684f; }
+:root[data-theme="dark"] .nav-logo { color: #F2F2F4; }
+:root[data-theme="dark"] .nav-logo span { color: #F07A62; }
 .nav-actions { margin-left: auto; display: flex; align-items: center; gap: 10px; }
 .nav-btn {
   padding: 6px 16px; border-radius: 20px; border: 2px solid transparent;
