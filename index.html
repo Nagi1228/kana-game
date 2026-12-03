@@ -24,48 +24,189 @@
 </script>
 <style>
   :root {
-    --bg: #FAF9F6;
-    --surface: #FFFFFF;
-    --field: #F3F2EE;
-    --ink: #16161A;
-    --muted: #6C6C78;
-    --line: #E8E6E1;
-    --accent: #3B4CCA;
-    --accent-soft: #EEF0FC;
-    --accent-line: rgba(59, 76, 202, .32);
-    --on-accent: #FFFFFF;
-    --glow: rgba(59, 76, 202, .08);
-    --glass: rgba(250, 249, 246, .82);
-    --shadow: 0 1px 2px rgba(20, 20, 40, .04), 0 12px 32px -16px rgba(20, 20, 40, .12);
-    --shadow-hover: 0 2px 4px rgba(20, 20, 40, .05), 0 20px 40px -18px rgba(59, 76, 202, .28);
-    --ring: 0 0 0 4px rgba(59, 76, 202, .16);
+    --bg: #f6f3ec;
+    --surface: #fbf9f5;
+    --field: #ece7db;
+    --ink: #2b2a26;
+    --muted: #5b564a;
+    --line: #e7e1d4;
+    --accent: #2f5d62;
+    --accent-soft: #dbe7e8;
+    --accent-line: rgba(47, 93, 98, .34);
+    --on-accent: #ffffff;
+    --glow: rgba(47, 93, 98, .04);
+    --glass: rgba(251, 249, 245, .90);
+    --shadow: 0 1px 2px rgba(43, 42, 38, .03), 0 8px 20px -14px rgba(43, 42, 38, .08);
+    --shadow-hover: 0 2px 6px rgba(43, 42, 38, .05), 0 14px 28px -16px rgba(47, 93, 98, .18);
+    --ring: 0 0 0 4px rgba(47, 93, 98, .16);
     --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB",
             "Noto Sans SC", "Noto Sans JP", "Yu Gothic UI", system-ui, sans-serif;
+
+    /* P17 提亮纸张 + 雾色变量表 */
+    --tg-bg: #f6f3ec;
+    --tg-header-bg: #fbf9f5;
+    --tg-header-line: #e7e1d4;
+    --tg-ink: #2b2a26;
+    --tg-nav-active-bg: #ece7db;
+    --tg-nav-active-ink: #2b2a26;
+    --tg-badge-due-bg: #2f5d62;
+    --tg-badge-due-ink: #ffffff;
+    --tg-badge-mistake-bg: #dbe7e8;
+    --tg-badge-mistake-ink: #2f5d62;
+    --tg-login-bg: #fbf9f5;
+    --tg-login-border: #d9d2c2;
+
+    --tg-test-bg: #f7f1e3;
+    --tg-test-border: #e8dfc8;
+    --tg-test-ink: #3a2f1c;
+    --tg-test-sub: #5e5240;
+    --tg-test-tag-bg: #ebe0c4;
+    --tg-test-tag-ink: #6b5320;
+    --tg-btn-primary-bg: #2f5d62;
+    --tg-btn-primary-ink: #ffffff;
+    --tg-test-ring: #c9b27a;
+    --tg-bar-n5-bg: #dfe9e8; --tg-bar-n5-ink: #244a4e;
+    --tg-bar-n4-bg: #c5d9d7; --tg-bar-n4-ink: #244a4e;
+    --tg-bar-n3-bg: #a9c6c3; --tg-bar-n3-ink: #1b383b;
+    --tg-bar-n2-bg: #7fa8a5; --tg-bar-n2-ink: #12282a;
+    --tg-bar-n1-bg: #2f5d62; --tg-bar-n1-ink: #ffffff;
+
+    --tg-kana-bg: #f6e9e3;
+    --tg-kana-border: #ecd7cd;
+    --tg-kana-ink: #4a2c22;
+    --tg-kana-sub: #6d5249;
+    --tg-kana-tag-bg: #fffaf6;
+    --tg-kana-tag-ink: #8a4a35;
+    --tg-kana-deco1: #f0c9ba;
+    --tg-kana-deco2: #e6b2a5;
+    --tg-tile-bg: #fffaf6;
+    --tg-tile-shadow: #d9bfb1;
+    --tg-tile-c1: #b4503f;
+    --tg-tile-c2: #3f7a6f;
+    --tg-tile-c3: #9a6b1f;
+    --tg-tile-c4: #5b5aa0;
+    --tg-tile-c5: #a94a62;
+
+    --tg-panel-bg: #eef3f2;
+    --tg-panel-border: #dbe5e4;
+    --tg-panel-title: #1f3a3d;
+    --tg-panel-sub: #4f6367;
+    --tg-pill-bg: #fbfdfd;
+    --tg-pill-border: #c6d5d9;
+    --tg-pill-ink: #2c4448;
+    --tg-pill-active-bg: #2f5d62;
+    --tg-pill-active-ink: #ffffff;
+    --tg-select-bg: #ffffff;
+    --tg-select-border: #cfdcdb;
+    --tg-select-ink: #1f3a3d;
+    --tg-stats-line: #d5e1e0;
+    --tg-stats-link: #2f5d62;
+
+    --tg-section-ink: #5b564a;
+    --tg-flash-bg: #e8f0ef;  --tg-flash-border: #a9c9c5;  --tg-flash-icon-bg: #f4f8f7;  --tg-flash-icon: #2f5d62;  --tg-flash-title: #1f3a3d;  --tg-flash-sub: #4b6466;  --tg-flash-deco: #b9d3d0;
+    --tg-link-bg: #e8efe8;   --tg-link-border: #d5e2d5;   --tg-link-icon-bg: #f4f8f4;   --tg-link-icon: #3f7a5f;   --tg-link-title: #234736;   --tg-link-sub: #4b6556;   --tg-link-deco: #b7d0bc;
+    --tg-match-bg: #f4e8de;  --tg-match-border: #e7d5c6;  --tg-match-icon-bg: #faf4ef;  --tg-match-icon: #b4553a;  --tg-match-title: #5c2a1b;  --tg-match-sub: #7a5546;  --tg-match-deco: #e7bfa6;
+    --tg-blocks-bg: #ebeaf3; --tg-blocks-border: #dad8e8; --tg-blocks-icon-bg: #f6f5fa; --tg-blocks-icon: #5f58a3; --tg-blocks-title: #2f2b5c; --tg-blocks-sub: #58557a; --tg-blocks-deco: #c4bfe6;
+    --tg-puzzle-bg: #f3e5e8; --tg-puzzle-border: #e6d1d6; --tg-puzzle-icon-bg: #faf3f5; --tg-puzzle-icon: #a94a62; --tg-puzzle-title: #5a2234; --tg-puzzle-sub: #7a5560; --tg-puzzle-deco: #e6b7c2;
+
+    --tg-tabbar-bg: #fbf9f5;
+    --tg-tabbar-line: #e7e1d4;
+    --tg-tabbar-active: #2f5d62;
   }
   :root[data-theme="dark"] {
-    --bg: #0E0E11;
-    --surface: #17171C;
-    --field: #1F1F26;
-    --ink: #F2F2F4;
-    --muted: #9B9BA8;
-    --line: #272730;
-    --accent: #8E9AFF;
-    --accent-soft: #1E2140;
-    --accent-line: rgba(142, 154, 255, .42);
-    --on-accent: #0E0E11;
-    --glow: rgba(142, 154, 255, .12);
-    --glass: rgba(14, 14, 17, .82);
-    --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 12px 32px -16px rgba(0, 0, 0, .6);
-    --shadow-hover: 0 2px 4px rgba(0, 0, 0, .4), 0 20px 40px -18px rgba(142, 154, 255, .3);
-    --ring: 0 0 0 4px rgba(142, 154, 255, .22);
+    --bg: #171614;
+    --surface: #21201c;
+    --field: #2b2924;
+    --ink: #ebe6dc;
+    --muted: #b8b1a3;
+    --line: #36332c;
+    --accent: #7db8be;
+    --accent-soft: #24383b;
+    --accent-line: rgba(125, 184, 190, .42);
+    --on-accent: #132224;
+    --glow: rgba(125, 184, 190, .06);
+    --glass: rgba(30, 28, 25, .90);
+    --shadow: 0 1px 2px rgba(0, 0, 0, .28), 0 10px 24px -16px rgba(0, 0, 0, .5);
+    --shadow-hover: 0 2px 6px rgba(0, 0, 0, .38), 0 16px 32px -16px rgba(0, 0, 0, .6);
+    --ring: 0 0 0 4px rgba(125, 184, 190, .22);
+
+    --tg-bg: #171614;
+    --tg-header-bg: #1e1c19;
+    --tg-header-line: #332f28;
+    --tg-ink: #ebe6dc;
+    --tg-nav-active-bg: #2d2a24;
+    --tg-nav-active-ink: #f3efe6;
+    --tg-badge-due-bg: #2f5d62;
+    --tg-badge-due-ink: #ffffff;
+    --tg-badge-mistake-bg: #263b3e;
+    --tg-badge-mistake-ink: #b9dce0;
+    --tg-login-bg: #25221e;
+    --tg-login-border: #3d3830;
+
+    --tg-test-bg: #2c261b;
+    --tg-test-border: #423929;
+    --tg-test-ink: #f4ebd4;
+    --tg-test-sub: #d9ceb3;
+    --tg-test-tag-bg: #3d3424;
+    --tg-test-tag-ink: #eedaa6;
+    --tg-btn-primary-bg: #2f5d62;
+    --tg-btn-primary-ink: #ffffff;
+    --tg-test-ring: #9e8349;
+    --tg-bar-n5-bg: #2c3e40; --tg-bar-n5-ink: #cfe6e8;
+    --tg-bar-n4-bg: #31484b; --tg-bar-n4-ink: #d9eff1;
+    --tg-bar-n3-bg: #365256; --tg-bar-n3-ink: #e4f4f6;
+    --tg-bar-n2-bg: #3b5d61; --tg-bar-n2-ink: #eef8f9;
+    --tg-bar-n1-bg: #2f5d62; --tg-bar-n1-ink: #ffffff;
+
+    --tg-kana-bg: #2e2420;
+    --tg-kana-border: #463731;
+    --tg-kana-ink: #f5e2da;
+    --tg-kana-sub: #dac3ba;
+    --tg-kana-tag-bg: #40322c;
+    --tg-kana-tag-ink: #f5d5c8;
+    --tg-kana-deco1: #543c33;
+    --tg-kana-deco2: #633d38;
+    --tg-tile-bg: #443630;
+    --tg-tile-shadow: #221915;
+    --tg-tile-c1: #f09a8a;
+    --tg-tile-c2: #7ec4b7;
+    --tg-tile-c3: #e3b768;
+    --tg-tile-c4: #a6a5e0;
+    --tg-tile-c5: #e691a6;
+
+    --tg-panel-bg: #202929;
+    --tg-panel-border: #324040;
+    --tg-panel-title: #e1ecee;
+    --tg-panel-sub: #b2c4c8;
+    --tg-pill-bg: #293536;
+    --tg-pill-border: #3c4d4f;
+    --tg-pill-ink: #d8e6e8;
+    --tg-pill-active-bg: #2f5d62;
+    --tg-pill-active-ink: #ffffff;
+    --tg-select-bg: #1a2223;
+    --tg-select-border: #38484a;
+    --tg-select-ink: #e5eff1;
+    --tg-stats-line: #324243;
+    --tg-stats-link: #8fc7cd;
+
+    --tg-section-ink: #b5aea0;
+    --tg-flash-bg: #212e2d;  --tg-flash-border: #486b68;  --tg-flash-icon-bg: #2b3c3b;  --tg-flash-icon: #8ec9c3;  --tg-flash-title: #dff0ee;  --tg-flash-sub: #b8d1cf;  --tg-flash-deco: #3a5653;
+    --tg-link-bg: #212d23;   --tg-link-border: #344737;   --tg-link-icon-bg: #2c3d2f;   --tg-link-icon: #8fd1a8;   --tg-link-title: #dff0e4;   --tg-link-sub: #bad1c2;   --tg-link-deco: #3f5e48;
+    --tg-match-bg: #2e251f;  --tg-match-border: #47392f;  --tg-match-icon-bg: #3e322a;  --tg-match-icon: #f0a388;  --tg-match-title: #f7e4d9;  --tg-match-sub: #dec3b5;  --tg-match-deco: #5e4438;
+    --tg-blocks-bg: #252431; --tg-blocks-border: #3a384c; --tg-blocks-icon-bg: #333144; --tg-blocks-icon: #b2ace8; --tg-blocks-title: #e8e6fa; --tg-blocks-sub: #c7c4e3; --tg-blocks-deco: #4b476b;
+    --tg-puzzle-bg: #2e2226; --tg-puzzle-border: #47343a; --tg-puzzle-icon-bg: #3e2e33; --tg-puzzle-icon: #eba0b4; --tg-puzzle-title: #f7dfe5; --tg-puzzle-sub: #dec0c8; --tg-puzzle-deco: #5e3d47;
+
+    --tg-tabbar-bg: #1e1c19;
+    --tg-tabbar-line: #332f28;
+    --tg-tabbar-active: #8fc7cd;
   }
 
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html { -webkit-text-size-adjust: 100%; }
   body {
     font-family: var(--font);
-    background: var(--bg);
-    color: var(--ink);
+    background: var(--tg-bg);
+    color: var(--tg-ink);
     -webkit-font-smoothing: antialiased;
     line-height: 1.5;
     overflow-x: hidden;
@@ -82,232 +223,301 @@
   .icon { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 12px; }
 
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+  }
+
   .header {
     position: sticky; top: 0; z-index: 50;
-    background: var(--glass);
-    backdrop-filter: blur(16px) saturate(1.4);
-    -webkit-backdrop-filter: blur(16px) saturate(1.4);
-    border-bottom: 1px solid transparent;
-    transition: border-color .25s ease;
+    background: var(--tg-header-bg);
+    backdrop-filter: blur(16px) saturate(1.2);
+    -webkit-backdrop-filter: blur(16px) saturate(1.2);
+    border-bottom: 1px solid var(--tg-header-line);
+    transition: border-color .25s ease, background .3s ease;
   }
-  .header.scrolled { border-bottom-color: var(--line); }
+  .header.scrolled { border-bottom-color: var(--tg-header-line); }
   .header-inner {
-    max-width: 1040px; margin: 0 auto; padding: 0 24px; height: 64px;
+    max-width: 1080px; margin: 0 auto; padding: 0 24px; height: 56px;
     display: flex; align-items: center; justify-content: space-between; gap: 16px;
   }
-  .logo { font-size: 21px; font-weight: 800; letter-spacing: -.02em; cursor: pointer; display: flex; align-items: center; gap: 1px; }
-  .logo span { color: var(--accent); }
-  
+  .logo {
+    font-size: 21px; font-weight: 800; letter-spacing: -.02em; cursor: pointer;
+    display: inline-flex; align-items: center; background: none; border: none; padding: 0;
+  }
+  .logo .logo-tango { color: #2563eb; }
+  .logo .logo-go { color: #c2410c; }
+
   .nav { display: flex; align-items: center; gap: 4px; }
   .nav a, .nav button.nav-link {
-    display: inline-flex; align-items: center; gap: 8px; border: none;
-    padding: 8px 14px; border-radius: 999px; font-size: 14px; font-weight: 500; color: var(--muted);
+    display: inline-flex; align-items: center; gap: 7px; border: none;
+    padding: 7px 13px; border-radius: 999px; font-size: 14px; font-weight: 500; color: var(--muted);
     background: transparent; cursor: pointer; transition: color .15s ease, background .15s ease;
+    white-space: nowrap;
   }
-  .nav a:hover, .nav button.nav-link:hover { color: var(--ink); }
-  .nav a.active { color: var(--ink); background: var(--field); font-weight: 600; }
-  
+  .nav a:hover, .nav button.nav-link:hover { color: var(--tg-ink); }
+  .nav a.active { color: var(--tg-nav-active-ink); background: var(--tg-nav-active-bg); font-weight: 600; }
+
   .badge {
     min-width: 19px; height: 19px; padding: 0 5px; border-radius: 999px;
-    background: var(--accent); color: var(--on-accent);
+    background: var(--tg-badge-due-bg); color: var(--tg-badge-due-ink);
     font-size: 11px; font-weight: 700; line-height: 19px; text-align: center; font-variant-numeric: tabular-nums;
   }
-  
+  .badge.badge-mistake {
+    background: var(--tg-badge-mistake-bg);
+    color: var(--tg-badge-mistake-ink);
+  }
+
   .actions { display: flex; align-items: center; gap: 10px; }
   .icon-btn {
-    width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--line); background: transparent;
+    width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--tg-login-border); background: var(--tg-login-bg);
     display: grid; place-items: center; cursor: pointer; color: var(--muted);
     transition: color .15s, border-color .15s, background .15s;
   }
-  .icon-btn:hover { color: var(--ink); border-color: var(--muted); }
+  .icon-btn:hover { color: var(--tg-ink); border-color: var(--muted); }
   .sun { display: none; }
   :root[data-theme="dark"] .sun { display: block; }
   :root[data-theme="dark"] .moon { display: none; }
-  
+
   .user-capsule {
-    height: 38px; padding: 3px 14px 3px 4px; border-radius: 999px; border: 1px solid var(--line);
-    background: var(--surface); display: inline-flex; align-items: center; gap: 8px;
+    height: 36px; padding: 3px 13px 3px 4px; border-radius: 999px; border: 1px solid var(--tg-login-border);
+    background: var(--tg-login-bg); color: var(--tg-ink); display: inline-flex; align-items: center; gap: 8px;
     font-size: 13.5px; font-weight: 600; cursor: pointer; transition: border-color .15s, transform .15s;
   }
   .user-capsule:hover { border-color: var(--muted); transform: translateY(-1px); }
   .avatar-glyph {
-    width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
-    background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 700;
+    width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
+    background: var(--tg-badge-mistake-bg); color: var(--tg-badge-mistake-ink); font-size: 12px; font-weight: 700;
   }
 
   main { position: relative; z-index: 1; overflow-x: clip; }
-  .wrap { max-width: 880px; margin: 0 auto; padding: 0 24px 64px; position: relative; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 20px 24px 64px; position: relative; }
 
-  .hero { text-align: center; padding: 64px 0 8px; position: relative; }
-  .kana-watermark {
-    position: absolute; top: -16px; right: -100px; font-size: 420px; font-weight: 800; line-height: 1;
-    color: var(--accent); opacity: .04; pointer-events: none; user-select: none; z-index: -1;
+  /* 入口卡片行 */
+  .entry-row {
+    display: grid; grid-template-columns: 63fr 37fr; gap: 20px; align-items: stretch;
   }
-  .eyebrow {
-    display: inline-flex; align-items: center; gap: 8px;
-    font-size: 12.5px; letter-spacing: .12em; color: var(--muted); font-weight: 600;
+  .test-card {
+    position: relative; overflow: hidden; min-height: 232px; border-radius: 24px; padding: 32px 36px;
+    background: var(--tg-test-bg); border: 1px solid var(--tg-test-border); color: var(--tg-test-ink);
+    box-shadow: var(--shadow);
+    display: flex; align-items: center; justify-content: space-between; gap: 20px;
   }
-  .eyebrow i { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
-  h1 {
-    margin: 18px 0 14px; font-size: clamp(38px, 7vw, 60px); line-height: 1.1;
-    font-weight: 800; letter-spacing: -.03em;
+  .test-card-body { position: relative; z-index: 2; max-width: 420px; }
+  .test-tag {
+    display: inline-block; padding: 4px 12px; border-radius: 999px;
+    background: var(--tg-test-tag-bg); color: var(--tg-test-tag-ink); font-size: 12px; font-weight: 700; letter-spacing: 2px;
   }
-  h1 em { font-style: normal; color: var(--accent); }
-  .hero p { font-size: 16.5px; color: var(--muted); }
+  .test-card h2 {
+    margin-top: 14px; font-size: 30px; font-weight: 800; line-height: 1.2; color: var(--tg-test-ink); letter-spacing: -.02em;
+  }
+  .test-card p { margin-top: 10px; font-size: 15px; line-height: 1.55; color: var(--tg-test-sub); }
+  .entry-cta {
+    margin-top: 20px; display: inline-flex; align-items: center; gap: 6px;
+    padding: 10px 22px; border-radius: 999px; background: var(--tg-btn-primary-bg); color: var(--tg-btn-primary-ink);
+    font-size: 14px; font-weight: 700; transition: transform .15s, opacity .15s;
+  }
+  .entry-cta:hover { transform: translateY(-1px); opacity: .94; }
+  .test-rings {
+    position: absolute; top: -110px; right: -110px; width: 420px; height: 420px; pointer-events: none; z-index: 1;
+  }
+  .test-rings circle { stroke: var(--tg-test-ring); }
+  .test-kanji-deco {
+    position: absolute; right: 18px; bottom: -46px; font-size: 230px; font-weight: 800; line-height: 1;
+    color: var(--tg-test-kanji); opacity: .07; pointer-events: none; user-select: none; z-index: 1;
+  }
+  .test-circle-bl {
+    position: absolute; left: -44px; bottom: -56px; width: 160px; height: 160px; border-radius: 50%;
+    background: var(--tg-test-circle); opacity: .55; pointer-events: none; z-index: 1;
+  }
+  .test-bars {
+    position: relative; z-index: 2; height: 130px; display: flex; align-items: flex-end; gap: 8px; flex-shrink: 0;
+  }
+  .test-bar {
+    width: 32px; border-radius: 8px 8px 4px 4px; display: flex; align-items: flex-end; justify-content: center;
+    padding-bottom: 6px; font-size: 11.5px; font-weight: 800;
+  }
+  .test-bar.n5 { height: 42px; background: var(--tg-bar-n5-bg); color: var(--tg-bar-n5-ink); }
+  .test-bar.n4 { height: 60px; background: var(--tg-bar-n4-bg); color: var(--tg-bar-n4-ink); }
+  .test-bar.n3 { height: 80px; background: var(--tg-bar-n3-bg); color: var(--tg-bar-n3-ink); }
+  .test-bar.n2 { height: 102px; background: var(--tg-bar-n2-bg); color: var(--tg-bar-n2-ink); }
+  .test-bar.n1 { height: 130px; background: var(--tg-bar-n1-bg); color: var(--tg-bar-n1-ink); }
 
+  .kana-card {
+    position: relative; overflow: hidden; min-height: 232px; border-radius: 24px; padding: 26px 26px;
+    background: var(--tg-kana-bg); border: 1px solid var(--tg-kana-border); color: var(--tg-kana-ink);
+    box-shadow: var(--shadow);
+    display: flex; flex-direction: column; justify-content: space-between; cursor: pointer;
+    transition: transform .2s ease, box-shadow .2s ease;
+  }
+  .kana-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-hover); }
+  .kana-deco-1 {
+    position: absolute; top: -32px; right: -26px; width: 120px; height: 120px; border-radius: 50%;
+    background: var(--tg-kana-deco1); opacity: .35; pointer-events: none; z-index: 1;
+  }
+  .kana-deco-2 {
+    position: absolute; top: 36px; right: -44px; width: 96px; height: 96px; border-radius: 50%;
+    background: var(--tg-kana-deco2); opacity: .35; pointer-events: none; z-index: 1;
+  }
+  .kana-card-top { position: relative; z-index: 2; }
+  .kana-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+  .kana-tag {
+    display: inline-block; padding: 4px 11px; border-radius: 999px;
+    background: var(--tg-kana-tag-bg); color: var(--tg-kana-tag-ink); font-size: 12px; font-weight: 700;
+  }
+  .kana-card h2 { margin-top: 10px; font-size: 25px; font-weight: 800; color: var(--tg-kana-ink); line-height: 1.2; }
+  .kana-card p { margin-top: 4px; font-size: 14px; color: var(--tg-kana-sub); }
+  .kana-tiles {
+    position: relative; z-index: 2; margin-top: 14px;
+    display: grid; grid-template-columns: repeat(5, 40px); gap: 8px; width: fit-content;
+  }
+  .kana-tile {
+    width: 40px; height: 44px; border-radius: 11px; background: var(--tg-tile-bg);
+    display: grid; place-items: center; font-size: 23px; font-weight: 800;
+    box-shadow: 0 3px 0 var(--tg-tile-shadow); user-select: none;
+  }
+  .kana-tile.c1 { color: var(--tg-tile-c1); }
+  .kana-tile.c2 { color: var(--tg-tile-c2); }
+  .kana-tile.c3 { color: var(--tg-tile-c3); }
+  .kana-tile.c4 { color: var(--tg-tile-c4); }
+  .kana-tile.c5 { color: var(--tg-tile-c5); }
+  .kana-tile.r1-1 { transform: rotate(-4deg); }
+  .kana-tile.r1-2 { transform: rotate(3deg); }
+  .kana-tile.r1-3 { transform: rotate(-2deg); }
+  .kana-tile.r1-4 { transform: rotate(4deg); }
+  .kana-tile.r1-5 { transform: rotate(-3deg); }
+  .kana-tile.r2-1 { transform: rotate(3deg); }
+  .kana-tile.r2-2 { transform: rotate(-3deg); }
+  .kana-tile.r2-3 { transform: rotate(4deg); }
+  .kana-tile.r2-4 { transform: rotate(-4deg); }
+  .kana-tile.r2-5 { transform: rotate(2deg); }
+  .kana-enter-btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    padding: 8px 18px; border-radius: 999px; background: var(--tg-btn-primary-bg); color: var(--tg-btn-primary-ink);
+    font-size: 13.5px; font-weight: 700; white-space: nowrap; flex-shrink: 0;
+  }
+
+  /* 选择词书面板 */
   .panel {
-    margin-top: 40px; padding: 26px 28px; background: var(--surface);
-    border: 1px solid var(--line); border-radius: 22px; box-shadow: var(--shadow);
+    margin-top: 24px; padding: 24px 28px; background: var(--tg-panel-bg);
+    border: 1px solid var(--tg-panel-border); border-radius: 24px; box-shadow: var(--shadow);
   }
-  .panel-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
-  .panel-title { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; }
-  .panel-title .icon { color: var(--accent); }
-  .link-more {
-    display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: var(--muted); font-weight: 500;
-    cursor: pointer; background: none; border: none; padding: 0; transition: color .15s;
+  .panel-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    margin-bottom: 18px; flex-wrap: wrap;
   }
-  .link-more .icon { width: 15px; height: 15px; transition: transform .2s ease; }
-  .link-more:hover { color: var(--accent); }
-  .link-more:hover .icon { transform: translateX(3px); }
+  .panel-title-wrap { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  .panel-title { display: inline-flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 800; color: var(--tg-panel-title); }
+  .panel-title .icon { color: var(--tg-stats-link); }
+  .last-learned { font-size: 12.5px; color: var(--tg-panel-sub); }
+  .quick-pills { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; max-width: 100%; }
+  .quick-pill {
+    height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--tg-pill-border);
+    background: var(--tg-pill-bg); color: var(--tg-pill-ink); font-size: 13px; font-weight: 600;
+    display: inline-flex; align-items: center; justify-content: center;
+    cursor: pointer; white-space: nowrap; transition: background .15s, color .15s, border-color .15s;
+  }
+  .quick-pill:hover { border-color: var(--tg-pill-active-bg); }
+  .quick-pill.active { background: var(--tg-pill-active-bg); color: var(--tg-pill-active-ink); border-color: var(--tg-pill-active-bg); }
 
-  .fields { display: grid; grid-template-columns: 1.25fr 1fr 1.35fr; gap: 14px; }
-  .field label { display: block; margin-bottom: 8px; font-size: 12px; color: var(--muted); font-weight: 600; letter-spacing: .04em; }
+  .fields { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .field label { display: block; margin-bottom: 8px; font-size: 12px; color: var(--tg-panel-sub); font-weight: 600; letter-spacing: .04em; }
   .select-wrap { position: relative; }
   .select-wrap select {
-    width: 100%; height: 46px; padding: 0 38px 0 14px; border-radius: 12px;
-    border: 1px solid transparent; background: var(--field);
+    width: 100%; height: 44px; padding: 0 38px 0 14px; border-radius: 12px;
+    border: 1px solid var(--tg-select-border); background: var(--tg-select-bg); color: var(--tg-select-ink);
     font-size: 14.5px; font-weight: 600; appearance: none; -webkit-appearance: none; cursor: pointer;
     transition: border-color .15s, box-shadow .15s, background .15s;
     text-overflow: ellipsis; white-space: nowrap; overflow: hidden;
   }
-  .select-wrap select:hover { border-color: var(--line); }
-  .select-wrap select:focus { outline: none; border-color: var(--accent); box-shadow: var(--ring); background: var(--surface); }
+  .select-wrap select:hover { border-color: var(--tg-stats-link); }
+  .select-wrap select:focus { outline: none; border-color: var(--accent); box-shadow: var(--ring); }
   .select-wrap .icon {
     position: absolute; right: 14px; top: 50%; width: 16px; height: 16px; margin-top: -8px;
-    color: var(--muted); pointer-events: none;
+    color: var(--tg-panel-sub); pointer-events: none;
   }
 
   .stats-bar {
-    margin-top: 22px; padding-top: 20px; border-top: 1px solid var(--line);
+    margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--tg-stats-line);
     display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px;
   }
-  .stat-col + .stat-col { padding-left: 20px; border-left: 1px solid var(--line); }
+  .stat-col + .stat-col { padding-left: 20px; border-left: 1px solid var(--tg-stats-line); }
   .stat-col b {
-    display: block; font-size: 28px; font-weight: 700; letter-spacing: -.02em;
-    font-variant-numeric: tabular-nums; line-height: 1.15;
+    display: block; font-size: 26px; font-weight: 700; letter-spacing: -.02em;
+    font-variant-numeric: tabular-nums; line-height: 1.15; color: var(--tg-panel-title);
   }
-  .stat-col b small { font-size: 13px; font-weight: 500; color: var(--muted); margin-left: 4px; }
-  .stat-col span { font-size: 12.5px; color: var(--muted); }
-  .stat-col a { color: var(--accent); font-weight: 600; margin-left: 8px; cursor: pointer; }
+  .stat-col span { font-size: 12.5px; color: var(--tg-panel-sub); }
+  .stat-col a { color: var(--tg-stats-link); font-weight: 700; margin-left: 8px; cursor: pointer; }
   .stat-col a:hover { text-decoration: underline; text-underline-offset: 3px; }
   .stat-col-clickable { cursor: pointer; border-radius: 10px; transition: opacity .15s; }
   .stat-col-clickable:hover { opacity: .82; }
 
-  /* 闪卡复习主入口横幅 */
-  .srs-banner {
-    margin-top: 24px; padding: 20px 24px; border-radius: 20px;
-    background: var(--surface); border: 1.5px solid var(--accent-line);
-    box-shadow: var(--shadow);
-    display: flex; align-items: center; justify-content: space-between; gap: 16px;
-    cursor: pointer; transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease;
+  .section-label {
+    display: flex; align-items: center; gap: 16px; margin: 32px 0 16px;
+    font-size: 16px; letter-spacing: 2px; color: var(--tg-section-ink); font-weight: 700;
   }
-  .srs-banner:hover {
-    transform: translateY(-2px); box-shadow: var(--shadow-hover); border-color: var(--accent);
+  .section-label::after { content: ""; flex: 1; height: 1px; background: var(--tg-header-line); }
+
+  /* 玩法区（一行 5 卡） */
+  .modes-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; }
+  .mode-card {
+    position: relative; overflow: hidden; text-align: left; border: 1px solid transparent;
+    display: flex; flex-direction: column; min-height: 170px; padding: 20px 18px;
+    border-radius: 20px; cursor: pointer; user-select: none; box-shadow: var(--shadow);
+    transition: transform .22s cubic-bezier(.2, .7, .2, 1), box-shadow .22s;
   }
-  .srs-banner-left { display: flex; align-items: center; gap: 14px; }
-  .srs-icon-box {
-    width: 46px; height: 46px; border-radius: 14px;
-    background: var(--accent-soft); color: var(--accent);
+  .mode-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-hover); }
+  .mode-card:active { transform: translateY(-1px); }
+  .mode-icon {
+    position: relative; z-index: 2; width: 44px; height: 44px; border-radius: 14px;
     display: grid; place-items: center; flex-shrink: 0;
   }
-  .srs-banner-title { font-size: 17px; font-weight: 800; display: flex; align-items: center; gap: 8px; }
-  .srs-pill {
-    font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px;
-    background: var(--accent-soft); color: var(--accent);
-  }
-  .srs-banner-desc { font-size: 13px; color: var(--muted); margin-top: 2px; }
-  .srs-cta {
-    height: 40px; padding: 0 18px; border-radius: 999px;
-    background: var(--accent); color: var(--on-accent);
-    font-size: 13.5px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px;
-    white-space: nowrap; flex-shrink: 0;
+  .mode-icon .icon { width: 22px; height: 22px; stroke-width: 2; }
+  .mode-card h3 { position: relative; z-index: 2; margin-top: 16px; font-size: 17px; font-weight: 800; line-height: 1.25; }
+  .mode-card p { position: relative; z-index: 2; margin-top: 6px; font-size: 13px; line-height: 1.45; }
+  .mode-deco {
+    position: absolute; right: -28px; bottom: -32px; width: 96px; height: 96px; border-radius: 50%;
+    opacity: .35; pointer-events: none; z-index: 1;
   }
 
-  /* 五十音独立入口卡片（位于词库“选择玩法”区域之外，视觉独立区分，不混入待复习计数） */
-  .kana-lab-banner {
-    margin-top: 28px;
-    padding: 18px 22px;
-    border-radius: 18px;
-    background: var(--field);
-    border: 1px dashed var(--line);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    cursor: pointer;
-    transition: transform .2s ease, border-color .2s ease, background .2s ease;
-  }
-  .kana-lab-banner:hover {
-    transform: translateY(-2px);
-    border-color: var(--accent);
-    background: var(--surface);
-  }
-  .kana-lab-left { display: flex; align-items: center; gap: 14px; }
-  .kana-lab-badge {
-    width: 44px; height: 44px; border-radius: 12px;
-    background: var(--surface); border: 1px solid var(--line);
-    display: grid; place-items: center;
-    font-size: 19px; font-weight: 800; color: var(--ink);
-    flex-shrink: 0;
-  }
-  .kana-lab-title { font-size: 16px; font-weight: 800; display: flex; align-items: center; gap: 8px; }
-  .kana-lab-sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
-  .kana-lab-action {
-    font-size: 13px; font-weight: 700; color: var(--ink);
-    background: var(--surface); border: 1px solid var(--line);
-    padding: 7px 14px; border-radius: 999px;
-    display: inline-flex; align-items: center; gap: 5px;
-    white-space: nowrap; flex-shrink: 0;
-  }
+  .mode-card.mc-flash { background: var(--tg-flash-bg); border: 1.5px solid var(--tg-flash-border); }
+  .mode-card.mc-flash .mode-icon { background: var(--tg-flash-icon-bg); color: var(--tg-flash-icon); }
+  .mode-card.mc-flash h3 { color: var(--tg-flash-title); }
+  .mode-card.mc-flash p { color: var(--tg-flash-sub); }
+  .mode-card.mc-flash .mode-deco { background: var(--tg-flash-deco); }
 
-  .section-label {
-    display: flex; align-items: center; gap: 16px; margin: 44px 0 18px;
-    font-size: 13px; letter-spacing: .12em; color: var(--muted); font-weight: 600;
-  }
-  .section-label::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+  .mode-card.mc-link { background: var(--tg-link-bg); border-color: var(--tg-link-border); }
+  .mode-card.mc-link .mode-icon { background: var(--tg-link-icon-bg); color: var(--tg-link-icon); }
+  .mode-card.mc-link h3 { color: var(--tg-link-title); }
+  .mode-card.mc-link p { color: var(--tg-link-sub); }
+  .mode-card.mc-link .mode-deco { background: var(--tg-link-deco); }
 
-  .modes-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
-  .mode-card {
-    display: flex; flex-direction: column; min-height: 184px; padding: 22px 24px;
-    background: var(--surface); border: 1px solid var(--line); border-radius: 20px;
-    cursor: pointer; user-select: none;
-    transition: transform .25s cubic-bezier(.2, .7, .2, 1), border-color .2s, box-shadow .25s;
-  }
-  .mode-card:hover { transform: translateY(-3px); border-color: var(--accent-line); box-shadow: var(--shadow-hover); }
-  .mode-card:active { transform: translateY(-1px); }
-  .mode-top { display: flex; justify-content: space-between; align-items: flex-start; }
-  .mode-icon {
-    width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center;
-    background: var(--accent-soft); color: var(--accent); transition: background .25s, color .25s;
-  }
-  .mode-icon .icon { width: 22px; height: 22px; }
-  .mode-card:hover .mode-icon { background: var(--accent); color: var(--on-accent); }
-  .mode-no { font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; letter-spacing: .06em; opacity: .7; }
-  .mode-card h3 { margin-top: 22px; font-size: 18px; font-weight: 700; letter-spacing: -.01em; }
-  .mode-card p { margin-top: 5px; font-size: 13.5px; color: var(--muted); }
-  .mode-foot { margin-top: auto; padding-top: 18px; display: flex; align-items: center; justify-content: space-between; }
-  .tag { padding: 3px 10px; border-radius: 999px; background: var(--field); color: var(--muted); font-size: 11.5px; font-weight: 600; }
-  .mode-foot .icon { color: var(--muted); transition: transform .25s ease, color .2s; }
-  .mode-card:hover .mode-foot .icon { transform: translateX(4px); color: var(--accent); }
+  .mode-card.mc-match { background: var(--tg-match-bg); border-color: var(--tg-match-border); }
+  .mode-card.mc-match .mode-icon { background: var(--tg-match-icon-bg); color: var(--tg-match-icon); }
+  .mode-card.mc-match h3 { color: var(--tg-match-title); }
+  .mode-card.mc-match p { color: var(--tg-match-sub); }
+  .mode-card.mc-match .mode-deco { background: var(--tg-match-deco); }
+
+  .mode-card.mc-blocks { background: var(--tg-blocks-bg); border-color: var(--tg-blocks-border); }
+  .mode-card.mc-blocks .mode-icon { background: var(--tg-blocks-icon-bg); color: var(--tg-blocks-icon); }
+  .mode-card.mc-blocks h3 { color: var(--tg-blocks-title); }
+  .mode-card.mc-blocks p { color: var(--tg-blocks-sub); }
+  .mode-card.mc-blocks .mode-deco { background: var(--tg-blocks-deco); }
+
+  .mode-card.mc-puzzle { background: var(--tg-puzzle-bg); border-color: var(--tg-puzzle-border); }
+  .mode-card.mc-puzzle .mode-icon { background: var(--tg-puzzle-icon-bg); color: var(--tg-puzzle-icon); }
+  .mode-card.mc-puzzle h3 { color: var(--tg-puzzle-title); }
+  .mode-card.mc-puzzle p { color: var(--tg-puzzle-sub); }
+  .mode-card.mc-puzzle .mode-deco { background: var(--tg-puzzle-deco); }
+
   body.lessons-loading .mode-card,
-  body.lessons-loading .srs-banner,
   body.lessons-loading .stat-col-clickable,
   body.lessons-loading .nav-link[onclick*="openFlashcardReview"],
-  body.lessons-loading .mobile-bar button[onclick*="openFlashcardReview"] {
+  body.lessons-loading .tabbar button[onclick*="openFlashcardReview"] {
     opacity: 0.55;
     cursor: not-allowed;
   }
-  body.lessons-loading .mode-card:hover { transform: none; border-color: var(--line); box-shadow: none; }
+  body.lessons-loading .mode-card:hover { transform: none; box-shadow: none; }
   .lesson-loading-hint {
     display: none;
     margin-left: 6px;
@@ -461,78 +671,52 @@
   }
 
   .tabbar { display: none; }
+  @media (max-width: 900px) {
+    .entry-row { grid-template-columns: 1fr; }
+    .modes-grid { grid-template-columns: repeat(3, 1fr); }
+  }
   @media (max-width: 720px) {
     .nav { display: none; }
     .user-capsule .name-label { display: none; }
     .user-capsule { padding: 3px; }
-    .header-inner { padding: 0 18px; height: 58px; }
-    .wrap { padding: 0 18px 48px; }
-    .hero { padding-top: 40px; }
-    .kana-watermark { font-size: 260px; right: -50px; }
-    .panel { padding: 20px; margin-top: 28px; border-radius: 18px; }
-    .fields { grid-template-columns: 1fr; gap: 12px; }
-    .stat-col b { font-size: 24px; }
-    .stat-col + .stat-col { padding-left: 14px; }
-    .srs-banner { flex-direction: column; align-items: stretch; }
-    .srs-cta { justify-content: center; }
-    /* 五十音独立入口卡片（位于词库“选择玩法”区域之外，视觉独立区分，不混入待复习计数） */
-  .kana-lab-banner {
-    margin-top: 28px;
-    padding: 18px 22px;
-    border-radius: 18px;
-    background: var(--field);
-    border: 1px dashed var(--line);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    cursor: pointer;
-    transition: transform .2s ease, border-color .2s ease, background .2s ease;
-  }
-  .kana-lab-banner:hover {
-    transform: translateY(-2px);
-    border-color: var(--accent);
-    background: var(--surface);
-  }
-  .kana-lab-left { display: flex; align-items: center; gap: 14px; }
-  .kana-lab-badge {
-    width: 44px; height: 44px; border-radius: 12px;
-    background: var(--surface); border: 1px solid var(--line);
-    display: grid; place-items: center;
-    font-size: 19px; font-weight: 800; color: var(--ink);
-    flex-shrink: 0;
-  }
-  .kana-lab-title { font-size: 16px; font-weight: 800; display: flex; align-items: center; gap: 8px; }
-  .kana-lab-sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
-  .kana-lab-action {
-    font-size: 13px; font-weight: 700; color: var(--ink);
-    background: var(--surface); border: 1px solid var(--line);
-    padding: 7px 14px; border-radius: 999px;
-    display: inline-flex; align-items: center; gap: 5px;
-    white-space: nowrap; flex-shrink: 0;
-  }
-
-  .section-label { margin-top: 36px; }
+    .header-inner { padding: 0 18px; height: 56px; }
+    .wrap { padding: 14px 18px 48px; }
     body { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
     .tabbar {
       display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
       padding: 6px 12px calc(6px + env(safe-area-inset-bottom));
-      background: var(--glass); backdrop-filter: blur(16px) saturate(1.4); -webkit-backdrop-filter: blur(16px) saturate(1.4);
-      border-top: 1px solid var(--line);
+      background: var(--tg-tabbar-bg); backdrop-filter: blur(16px) saturate(1.2); -webkit-backdrop-filter: blur(16px) saturate(1.2);
+      border-top: 1px solid var(--tg-tabbar-line);
     }
     .tabbar button, .tabbar a {
       flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 0;
       background: none; border: none; font-size: 11px; font-weight: 500; color: var(--muted);
       position: relative; cursor: pointer;
     }
-    .tabbar button.active, .tabbar a.active { color: var(--accent); font-weight: 600; }
+    .tabbar button.active, .tabbar a.active { color: var(--tg-tabbar-active); font-weight: 600; }
     .tabbar .badge { position: absolute; top: 0; left: calc(50% + 6px); min-width: 17px; height: 17px; line-height: 17px; font-size: 10px; padding: 0 4px; }
     .toast { bottom: calc(80px + env(safe-area-inset-bottom)); }
   }
-  @media (max-width: 560px) {
-    .modes-grid { grid-template-columns: 1fr; gap: 12px; }
-    .mode-card { min-height: 0; padding: 20px; }
-    .mode-card h3 { margin-top: 18px; }
+  @media (max-width: 640px) {
+    .entry-row { grid-template-columns: 1fr; gap: 14px; }
+    .test-card { min-height: 0; padding: 24px 22px; }
+    .test-card h2 { font-size: 24px; }
+    .test-bars { display: none; }
+    .kana-card { min-height: 0; padding: 20px 18px; }
+    .kana-card-head { align-items: center; }
+    .kana-card h2 { margin-top: 6px; font-size: 21px; }
+    .kana-tiles { gap: 7px; grid-template-columns: repeat(5, 36px); margin-top: 14px; }
+    .kana-tile { width: 36px; height: 40px; font-size: 21px; border-radius: 10px; }
+    .panel { padding: 20px 18px; margin-top: 18px; border-radius: 20px; }
+    .panel-head { flex-direction: column; align-items: stretch; gap: 12px; }
+    .quick-pills { flex-wrap: wrap; gap: 8px; }
+    .fields { grid-template-columns: 1fr 1fr; gap: 12px; }
+    .fields .field:first-child { grid-column: 1 / -1; }
+    .stat-col b { font-size: 22px; }
+    .stat-col + .stat-col { padding-left: 12px; }
+    .modes-grid { grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    .mode-card.mc-flash { grid-column: 1 / -1; min-height: 132px; }
+    .mode-card { min-height: 152px; padding: 18px 16px; }
   }
 </style>
 </head>
@@ -540,16 +724,19 @@
 
 <header class="header" id="header">
   <div class="header-inner">
-    <div class="logo" onclick="location.reload()">Tango<span>go</span></div>
+    <button type="button" class="logo" onclick="location.reload()" aria-label="Tangogo 刷新首页">
+      <span class="logo-tango">Tango</span><span class="logo-go">go</span>
+    </button>
 
     <nav class="nav" id="mainNavBar" aria-label="主导航">
       <a href="#" class="active">首页</a>
-      <button class="nav-link" onclick="openFlashcardReview('all')">
+      <button type="button" class="nav-link" onclick="openFlashcardReview('all')">
         今日复习 <span class="badge" id="navDueBadge">0</span>
       </button>
-      <button class="nav-link" onclick="openMistakesModal()">
-        错词本 <span class="badge" id="navMistakeBadge">0</span>
+      <button type="button" class="nav-link" onclick="openMistakesModal()">
+        错词本 <span class="badge badge-mistake" id="navMistakeBadge">0</span>
       </button>
+      <a href="./test/">词汇量测试</a>
     </nav>
 
     <div class="actions">
@@ -568,23 +755,81 @@
 
 <main>
   <div class="wrap">
-    <section class="hero">
-      <div class="kana-watermark" aria-hidden="true">あ</div>
-      <div class="eyebrow reveal" style="--i:0"><i></i>Tangogo · 日语背词</div>
-      <h1 class="reveal" style="--i:1">日语单词<em>闯关</em></h1>
-      <p class="reveal" style="--i:2">选择课程词库，挑一种玩法或闪卡开启专注训练。</p>
+    <h1 class="sr-only">Tangogo 日语背词</h1>
+
+    <!-- 入口卡片行 -->
+    <section class="entry-row reveal" style="--i:0" aria-label="核心练习入口">
+      <article class="test-card">
+        <svg class="test-rings" viewBox="0 0 420 420" fill="none" aria-hidden="true">
+          <circle cx="210" cy="210" r="200" stroke="#c9b27a" stroke-width="1" opacity="0.22"/>
+          <circle cx="210" cy="210" r="150" stroke="#c9b27a" stroke-width="1" opacity="0.22"/>
+          <circle cx="210" cy="210" r="100" stroke="#c9b27a" stroke-width="1" opacity="0.22"/>
+        </svg>
+
+        <div class="test-card-body">
+          <span class="test-tag">词汇量测试</span>
+          <h2>测测你的日语词汇量</h2>
+          <p>做几道选择题，估出你大概在 N5 到 N1 的哪一档。登录后可保存结果。</p>
+          <a href="./test/" class="entry-cta">开始测试</a>
+        </div>
+
+        <div class="test-bars" aria-hidden="true">
+          <div class="test-bar n5">N5</div>
+          <div class="test-bar n4">N4</div>
+          <div class="test-bar n3">N3</div>
+          <div class="test-bar n2">N2</div>
+          <div class="test-bar n1">N1</div>
+        </div>
+      </article>
+
+      <a class="kana-card" href="./kana/" aria-label="进入假名游戏" title="假名游戏">
+        <div class="kana-deco-1" aria-hidden="true"></div>
+        <div class="kana-deco-2" aria-hidden="true"></div>
+
+        <div class="kana-card-top">
+          <div class="kana-card-head">
+            <div>
+              <span class="kana-tag">从零开始</span>
+              <h2>假名游戏</h2>
+            </div>
+            <span class="kana-enter-btn" aria-hidden="true">进入</span>
+          </div>
+          <p>平假名、片假名的入门小游戏。</p>
+        </div>
+
+        <div class="kana-tiles" aria-hidden="true">
+          <span class="kana-tile c1 r1-1">あ</span>
+          <span class="kana-tile c2 r1-2">い</span>
+          <span class="kana-tile c3 r1-3">う</span>
+          <span class="kana-tile c4 r1-4">え</span>
+          <span class="kana-tile c5 r1-5">お</span>
+          <span class="kana-tile c1 r2-1">ア</span>
+          <span class="kana-tile c2 r2-2">イ</span>
+          <span class="kana-tile c3 r2-3">ウ</span>
+          <span class="kana-tile c4 r2-4">エ</span>
+          <span class="kana-tile c5 r2-5">オ</span>
+        </div>
+      </a>
     </section>
 
-    <section class="panel reveal" style="--i:3" aria-labelledby="libTitle">
+    <section class="panel reveal" style="--i:1" aria-labelledby="libTitle">
       <div class="panel-head">
-        <div class="panel-title" id="libTitle">
-          <svg class="icon" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 1 6.5 18H19v3H6.5"/></svg>
-          选择词库
+        <div class="panel-title-wrap">
+          <div class="panel-title" id="libTitle">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 1 6.5 18H19v3H6.5"/></svg>
+            选择词书
+          </div>
+          <span class="last-learned" id="lastLearnedHint" hidden></span>
         </div>
-        <button class="link-more" onclick="showToast('已自动载入最新课程版本')">
-          <span>当前教材库</span>
-          <svg class="icon" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-        </button>
+        <div class="quick-pills" role="group" aria-label="快捷切换词书">
+          <button type="button" class="quick-pill" data-qbook="pep_jr" onclick="selectQuickTarget('pep_jr')">人教版</button>
+          <button type="button" class="quick-pill" data-qbook="std_beg" onclick="selectQuickTarget('std_beg')">新标日</button>
+          <button type="button" class="quick-pill" data-qbook="jlpt" data-qgrade="jlpt_n5" onclick="selectQuickTarget('jlpt','jlpt_n5')">N5</button>
+          <button type="button" class="quick-pill" data-qbook="jlpt" data-qgrade="jlpt_n4" onclick="selectQuickTarget('jlpt','jlpt_n4')">N4</button>
+          <button type="button" class="quick-pill" data-qbook="jlpt" data-qgrade="jlpt_n3" onclick="selectQuickTarget('jlpt','jlpt_n3')">N3</button>
+          <button type="button" class="quick-pill" data-qbook="jlpt" data-qgrade="jlpt_n2" onclick="selectQuickTarget('jlpt','jlpt_n2')">N2</button>
+          <button type="button" class="quick-pill" data-qbook="jlpt" data-qgrade="jlpt_n1" onclick="selectQuickTarget('jlpt','jlpt_n1')">N1</button>
+        </div>
       </div>
 
       <div class="fields">
@@ -596,7 +841,7 @@
           </div>
         </div>
         <div class="field">
-          <label for="gradeSelect">年级 / 分册</label>
+          <label for="gradeSelect" id="gradeLabel">年级 / 分册</label>
           <div class="select-wrap">
             <select id="gradeSelect" onchange="onGradeChange()"></select>
             <svg class="icon" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
@@ -616,113 +861,64 @@
         <div class="stat-col"><b id="statTotal">0</b><span>本册总词数</span></div>
         <div class="stat-col stat-col-clickable" onclick="openFlashcardReview('all')">
           <b id="statDue">0</b>
-          <span>待复习<a onclick="event.stopPropagation(); openFlashcardReview('all')">去复习</a></span>
+          <span>待复习<a href="javascript:void(0)" onclick="event.stopPropagation(); openFlashcardReview('all')">去复习</a></span>
         </div>
       </div>
     </section>
 
-    <!-- 闪卡复习入口卡片 -->
-    <section class="srs-banner reveal" style="--i:4" onclick="openFlashcardReview()">
-      <div class="srs-banner-left">
-        <div class="srs-icon-box">
-          <svg class="icon" style="width:24px; height:24px;" viewBox="0 0 24 24"><rect x="3" y="5" width="14" height="14" rx="2.5"/><path d="M8 3h11a2 2 0 0 1 2 2v11"/></svg>
-        </div>
-        <div>
-          <div class="srs-banner-title">
-            闪卡学习
-            <span class="srs-pill">FSRS 间隔重复</span>
-          </div>
-          <div class="srs-banner-desc">智能安排到期回顾与当前课新卡记忆，键盘空格翻面、1-4 快捷评分</div>
-        </div>
-      </div>
-      <div class="srs-cta">
-        开始学习
-        <svg class="icon" style="width:16px; height:16px;" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-      </div>
-    </section>
+    <div class="section-label reveal" style="--i:2">选择玩法</div>
 
-    <div class="section-label reveal" style="--i:5">选择玩法</div>
+    <section class="modes-grid reveal" style="--i:3" aria-label="游戏模式">
+      <!-- 01 闪卡学习 -->
+      <button type="button" class="mode-card mc-flash" onclick="openFlashcardReview()">
+        <div class="mode-icon" aria-hidden="true">
+          <svg class="icon" viewBox="0 0 24 24"><rect x="7" y="3" width="13" height="15" rx="2.5"/><path d="M4 8v11a2 2 0 0 0 2 2h10"/></svg>
+        </div>
+        <h3>闪卡学习</h3>
+        <p>按课学新词，到期的词自动安排复习。</p>
+        <div class="mode-deco" aria-hidden="true"></div>
+      </button>
 
-    <section class="modes-grid" aria-label="游戏模式">
-      <!-- 01 拼词模式 -->
-      <div class="mode-card reveal" style="--i:6" onclick="startGame('拼词模式')">
-        <div class="mode-top">
-          <div class="mode-icon">
-            <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="8" width="5" height="8" rx="1.5"/><rect x="9.5" y="8" width="5" height="8" rx="1.5"/><rect x="16" y="8" width="5" height="8" rx="1.5" stroke-dasharray="2 2.2"/></svg>
-          </div>
-          <span class="mode-no">01</span>
+      <!-- 02 连线 -->
+      <button type="button" class="mode-card mc-link" onclick="startGame('连线模式')">
+        <div class="mode-icon" aria-hidden="true">
+          <svg class="icon" viewBox="0 0 24 24"><circle cx="5" cy="7" r="2.5"/><circle cx="19" cy="17" r="2.5"/><path d="M7.5 8c5 .5 4.5 8 9 8.5"/></svg>
         </div>
-        <h3>拼词模式</h3>
-        <p>点击假名按键，依次填入空格拼出完整单词</p>
-        <div class="mode-foot">
-          <span class="tag">拼写强化</span>
-          <svg class="icon" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-        </div>
-      </div>
-
-      <!-- 02 落字模式 -->
-      <div class="mode-card reveal" style="--i:7" onclick="startGame('落字模式')">
-        <div class="mode-top">
-          <div class="mode-icon">
-            <svg class="icon" viewBox="0 0 24 24"><rect x="8" y="3" width="8" height="6" rx="1.5"/><path d="M12 12v5M9.5 14.8 12 17.3l2.5-2.5"/><path d="M4 21h16"/></svg>
-          </div>
-          <span class="mode-no">02</span>
-        </div>
-        <h3>落字模式</h3>
-        <p>假名从天而降，移动到正确位置接住它</p>
-        <div class="mode-foot">
-          <span class="tag">动态反应</span>
-          <svg class="icon" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-        </div>
-      </div>
-
-      <!-- 03 连线模式 -->
-      <div class="mode-card reveal" style="--i:8" onclick="startGame('连线模式')">
-        <div class="mode-top">
-          <div class="mode-icon">
-            <svg class="icon" viewBox="0 0 24 24"><circle cx="5" cy="7" r="2.3"/><circle cx="5" cy="17" r="2.3"/><circle cx="19" cy="7" r="2.3"/><circle cx="19" cy="17" r="2.3"/><path d="M7.3 7h9.4M7.3 17 16.8 7.4"/></svg>
-          </div>
-          <span class="mode-no">03</span>
-        </div>
-        <h3>连线模式</h3>
+        <h3>连线</h3>
         <p>左右连线，把日文假名和中文释义迅速串联</p>
-        <div class="mode-foot">
-          <span class="tag">词义串联</span>
-          <svg class="icon" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-        </div>
-      </div>
+        <div class="mode-deco" aria-hidden="true"></div>
+      </button>
 
-      <!-- 04 翻牌模式 -->
-      <div class="mode-card reveal" style="--i:9" onclick="startGame('翻牌模式')">
-        <div class="mode-top">
-          <div class="mode-icon">
-            <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2" stroke-dasharray="2 2.2"/><rect x="3" y="13" width="8" height="8" rx="2" stroke-dasharray="2 2.2"/></svg>
-          </div>
-          <span class="mode-no">04</span>
+      <!-- 03 翻牌 -->
+      <button type="button" class="mode-card mc-match" onclick="startGame('翻牌模式')">
+        <div class="mode-icon" aria-hidden="true">
+          <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="5" width="8" height="14" rx="2"/><rect x="13" y="5" width="8" height="14" rx="2"/></svg>
         </div>
-        <h3>翻牌模式</h3>
+        <h3>翻牌</h3>
         <p>翻开 12 张卡片找出对应词义，点对了就一起消除</p>
-        <div class="mode-foot">
-          <span class="tag">位置记忆</span>
-          <svg class="icon" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-        </div>
-      </div>
-    </section>
+        <div class="mode-deco" aria-hidden="true"></div>
+      </button>
 
-    <!-- 独立五十音基础练习入口（与词库及待复习计数完全隔离） -->
-    <a class="kana-lab-banner reveal" style="--i:10" href="./kana/" aria-label="かなゲーム 五十音练习">
-      <div class="kana-lab-left">
-        <div class="kana-lab-badge" aria-hidden="true">あ</div>
-        <div>
-          <div class="kana-lab-title">かなゲーム</div>
-          <div class="kana-lab-sub">五十音练习 · 平假名、片假名与罗马音配对及打地鼠</div>
+      <!-- 04 方块 -->
+      <button type="button" class="mode-card mc-blocks" onclick="startGame('落字模式')">
+        <div class="mode-icon" aria-hidden="true">
+          <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
         </div>
-      </div>
-      <span class="kana-lab-action">
-        进入练习
-        <svg class="icon" style="width:15px; height:15px;" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-      </span>
-    </a>
+        <h3>方块</h3>
+        <p>假名从天而降，移动到正确位置接住它</p>
+        <div class="mode-deco" aria-hidden="true"></div>
+      </button>
+
+      <!-- 05 拼图 -->
+      <button type="button" class="mode-card mc-puzzle" onclick="startGame('拼词模式')">
+        <div class="mode-icon" aria-hidden="true">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M10 4a2 2 0 1 1 4 0v2h4a1 1 0 0 1 1 1v4h-2a2 2 0 1 0 0 4h2v4a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-4h2a2 2 0 1 0 0-4H5V7a1 1 0 0 1 1-1h4V4z"/></svg>
+        </div>
+        <h3>拼图</h3>
+        <p>点击假名按键，依次填入空格拼出完整单词</p>
+        <div class="mode-deco" aria-hidden="true"></div>
+      </button>
+    </section>
 
     <footer class="footer">Tangogo · 日语背词 · <a href="/privacy/">隐私政策</a> · <a href="/terms/">使用条款</a></footer>
   </div>
@@ -742,7 +938,7 @@
   <button onclick="openMistakesModal()">
     <svg class="icon" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg>
     <span>错词本</span>
-    <span class="badge" id="tabMistakeBadge">0</span>
+    <span class="badge badge-mistake" id="tabMistakeBadge">0</span>
   </button>
   <button onclick="openUserModal()">
     <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M5.5 21a6.5 6.5 0 0 1 13 0"/></svg>
@@ -992,7 +1188,66 @@
     }
   }
 
+  function updateLastLearnedHint() {
+    const el = document.getElementById('lastLearnedHint');
+    if (!el) return;
+    try {
+      const bId = localStorage.getItem('tangogo_pref_book');
+      const gId = localStorage.getItem('tangogo_pref_grade');
+      const lId = localStorage.getItem('tangogo_pref_lesson');
+      const book = CURRICULUM.find(b => b.id === bId);
+      const grade = book ? book.children.find(g => g.id === gId) : null;
+      const lesson = grade ? grade.lessons.find(l => l.id === lId) : null;
+      if (book && grade && lesson) {
+        el.textContent = `上次学到：${book.name} · ${grade.name} · ${lesson.name}`;
+        el.hidden = false;
+      } else {
+        el.hidden = true;
+      }
+    } catch (e) {
+      el.hidden = true;
+    }
+  }
+
+  function syncQuickButtons() {
+    const bId = document.getElementById('bookSelect').value;
+    const gId = document.getElementById('gradeSelect').value;
+    const gradeLabel = document.getElementById('gradeLabel');
+    if (gradeLabel) gradeLabel.textContent = bId === 'jlpt' ? '等级' : '年级 / 分册';
+    document.querySelectorAll('.quick-pill').forEach(btn => {
+      const qb = btn.getAttribute('data-qbook');
+      const qg = btn.getAttribute('data-qgrade');
+      const isMatch = qg ? (bId === qb && gId === qg) : (bId === qb);
+      btn.classList.toggle('active', isMatch);
+    });
+  }
+
+  function selectQuickTarget(bookId, gradeId = '') {
+    const bSel = document.getElementById('bookSelect');
+    const gSel = document.getElementById('gradeSelect');
+    if (!bSel || !gSel) return;
+    if (gradeId) {
+      if (bSel.value !== bookId) {
+        bSel.value = bookId;
+        localStorage.setItem('tangogo_pref_book', bookId);
+        const book = CURRICULUM.find(b => b.id === bookId);
+        gSel.innerHTML = '';
+        if (book) {
+          book.children.forEach(g => {
+            gSel.innerHTML += `<option value="${g.id}">${g.name}</option>`;
+          });
+        }
+      }
+      gSel.value = gradeId;
+      onGradeChange(false);
+    } else {
+      bSel.value = bookId;
+      onBookChange(false);
+    }
+  }
+
   function initCurriculumUI() {
+    updateLastLearnedHint();
     const bSel = document.getElementById('bookSelect');
     bSel.innerHTML = '';
     CURRICULUM.forEach(b => {
@@ -1113,6 +1368,7 @@
   }
 
   async function onGradeChange(isInitial = false) {
+    syncQuickButtons();
     const reqSeq = ++gradeReqSeq;
     const t0 = performance.now();
     const bId = document.getElementById('bookSelect').value;
