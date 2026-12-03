@@ -61,10 +61,15 @@
   .logo {
     font-size: 20px;
     font-weight: 850;
-    color: var(--ink);
+    letter-spacing: -0.02em;
+    color: #193b36;
     text-decoration: none;
+    display: inline-flex;
+    align-items: center;
   }
-  .logo span { color: var(--accent); }
+  .logo span { color: #df684f; }
+  :root[data-theme="dark"] .logo { color: #F2F2F4; }
+  :root[data-theme="dark"] .logo span { color: #F07A62; }
   .back-link {
     font-size: 13.5px;
     font-weight: 600;
