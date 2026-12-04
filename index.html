@@ -41,6 +41,8 @@
     --ring: 0 0 0 4px rgba(47, 93, 98, .16);
     --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB",
             "Noto Sans SC", "Noto Sans JP", "Yu Gothic UI", system-ui, sans-serif;
+    --logo-main: #193b36;
+    --logo-accent: #df684f;
 
     /* P17 提亮纸张 + 雾色变量表 */
     --tg-bg: #f6f3ec;
@@ -129,6 +131,8 @@
     --shadow: 0 1px 2px rgba(0, 0, 0, .28), 0 10px 24px -16px rgba(0, 0, 0, .5);
     --shadow-hover: 0 2px 6px rgba(0, 0, 0, .38), 0 16px 32px -16px rgba(0, 0, 0, .6);
     --ring: 0 0 0 4px rgba(125, 184, 190, .22);
+    --logo-main: #F2F2F4;
+    --logo-accent: #F07A62;
 
     --tg-bg: #171614;
     --tg-header-bg: #1e1c19;
@@ -245,10 +249,8 @@
     font-size: 20px; font-weight: 850; letter-spacing: -0.02em; cursor: pointer;
     display: inline-flex; align-items: center; background: none; border: none; padding: 0;
   }
-  .logo .logo-tango { color: #193b36; }
-  .logo .logo-go { color: #df684f; }
-  :root[data-theme="dark"] .logo .logo-tango { color: #F2F2F4; }
-  :root[data-theme="dark"] .logo .logo-go { color: #F07A62; }
+  .logo .logo-tango { color: var(--logo-main); }
+  .logo .logo-go { color: var(--logo-accent); }
 
   .nav { display: flex; align-items: center; gap: 4px; }
   .nav a, .nav button.nav-link {

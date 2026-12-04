@@ -36,6 +36,16 @@
       --elim-desc-bg: #fdf2df;
       --elim-desc-bd: #e9cb92;
       --elim-pos-bg: rgba(12,35,64,0.07);
+      --logo-main: #193b36;
+      --logo-accent: #df684f;
+      --logo-divider: #dedfd4;
+      --logo-sub: #34534d;
+    }
+    :root[data-theme="dark"] {
+      --logo-main: #F2F2F4;
+      --logo-accent: #F07A62;
+      --logo-divider: #272730;
+      --logo-sub: #D4D4DC;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -53,10 +63,17 @@
       display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 24px;
       box-shadow: 0 2px 12px var(--shadow); position: sticky; top: 0; z-index: 50;
     }
-    .logo { font-size: 22px; font-weight: 850; letter-spacing: -0.02em; color: #193b36; cursor: pointer; display: inline-flex; align-items: center; }
-    .logo span { color: #df684f; }
-    :root[data-theme="dark"] .logo { color: #F2F2F4; }
-    :root[data-theme="dark"] .logo span { color: #F07A62; }
+    .tgo-brand-group { display: inline-flex; align-items: center; gap: 12px; min-width: 0; }
+    .logo { font-size: 20px; font-weight: 850; letter-spacing: -0.02em; color: var(--logo-main); cursor: pointer; display: inline-flex; align-items: center; flex-shrink: 0; text-decoration: none; }
+    .logo span { color: var(--logo-accent); }
+    .tgo-divider { width: 1px; height: 18px; background: var(--logo-divider); flex-shrink: 0; }
+    .tgo-sub-brand { font-size: 14.5px; font-weight: 800; color: var(--logo-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    @media (max-width: 560px) {
+      header { padding: 10px 14px; }
+      .tgo-brand-group { gap: 8px; flex-shrink: 0; }
+      .tgo-sub-brand { font-size: 14px; }
+      .header-deck-subtitle { max-width: 44vw; min-width: 0; }
+    }
     .header-deck-subtitle {
       font-size: 0.88rem; font-weight: 700; color: var(--fg2);
       background: var(--bg2); padding: 5px 14px; border-radius: 20px; border: 1.5px solid var(--border);
@@ -163,7 +180,11 @@
 <body>
 
   <header>
-    <div class="logo cn-text" onclick="location.href='index.html'">Tango<span>go</span></div>
+    <div class="tgo-brand-group">
+      <a class="logo cn-text" href="index.html">Tango<span>go</span></a>
+      <span class="tgo-divider" aria-hidden="true"></span>
+      <span class="tgo-sub-brand">翻牌</span>
+    </div>
     <div class="header-deck-subtitle cn-text" id="deckSubtitle">翻牌模式</div>
   </header>
 

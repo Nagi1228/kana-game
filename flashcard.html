@@ -48,6 +48,10 @@
     --rate-good-bg: rgba(16, 185, 129, .12);
     --rate-easy: #3B82F6;
     --rate-easy-bg: rgba(59, 130, 246, .12);
+    --logo-main: #193b36;
+    --logo-accent: #df684f;
+    --logo-divider: #dedfd4;
+    --logo-sub: #34534d;
   }
   :root[data-theme="dark"] {
     --bg: #0E0E11;
@@ -62,6 +66,10 @@
     --glass: rgba(14, 14, 17, .86);
     --shadow: 0 2px 8px rgba(0, 0, 0, .35), 0 18px 40px -16px rgba(0, 0, 0, .65);
     --ring: 0 0 0 4px rgba(142, 154, 255, .22);
+    --logo-main: #F2F2F4;
+    --logo-accent: #F07A62;
+    --logo-divider: #272730;
+    --logo-sub: #D4D4DC;
 
     --rate-again-bg: rgba(239, 68, 68, .16);
     --rate-hard-bg: rgba(245, 158, 11, .16);
@@ -92,7 +100,26 @@
     max-width: 960px; margin: 0 auto; padding: 0 20px; height: 60px;
     display: flex; align-items: center; justify-content: space-between; gap: 12px;
   }
-  .header-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .header-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .tgo-logo {
+    font-size: 20px; font-weight: 850; letter-spacing: -0.02em;
+    color: var(--logo-main); text-decoration: none; display: inline-flex; align-items: center; flex-shrink: 0;
+  }
+  .tgo-logo span { color: var(--logo-accent); }
+  .tgo-divider { width: 1px; height: 18px; background: var(--logo-divider); flex-shrink: 0; }
+  .tgo-sub-brand {
+    font-size: 14.5px; font-weight: 800; color: var(--logo-sub);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex-shrink: 0;
+  }
+  @media (max-width: 560px) {
+    .header-inner { height: auto; min-height: 54px; padding: 8px 14px; flex-wrap: wrap; row-gap: 6px; }
+    .tgo-sub-brand { font-size: 14px; flex-shrink: 1; }
+    .header-left { gap: 8px; flex: 1 1 auto; }
+    .header-right { flex-shrink: 0; }
+    .back-btn { padding: 0 10px; height: 32px; font-size: 12.5px; }
+    .deck-pill { display: none; }
+    .queue-counts { order: 3; width: 100%; justify-content: space-between; padding: 4px 12px; font-size: 12px; }
+  }
   .back-btn {
     height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line);
     background: var(--surface); font-size: 13.5px; font-weight: 600; cursor: pointer;
@@ -315,6 +342,9 @@
 <header class="header">
   <div class="header-inner">
     <div class="header-left">
+      <a class="tgo-logo" href="index.html">Tango<span>go</span></a>
+      <span class="tgo-divider" aria-hidden="true"></span>
+      <span class="tgo-sub-brand">闪卡学习</span>
       <button class="back-btn" onclick="location.href='index.html'">← 返回</button>
       <span class="deck-pill" id="deckLabel">加载中...</span>
     </div>

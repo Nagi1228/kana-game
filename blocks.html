@@ -33,6 +33,16 @@
   --warn: #d97706;
   --warn-bg: #fef3c7;
   --shadow: rgba(37,99,235,0.18);
+  --logo-main: #193b36;
+  --logo-accent: #df684f;
+  --logo-divider: #dedfd4;
+  --logo-sub: #34534d;
+}
+:root[data-theme="dark"] {
+  --logo-main: #F2F2F4;
+  --logo-accent: #F07A62;
+  --logo-divider: #272730;
+  --logo-sub: #D4D4DC;
 }
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 html, body {
@@ -50,10 +60,17 @@ html, body {
   background: var(--surface); border-bottom: 2px solid var(--border);
   box-shadow: 0 2px 12px var(--shadow); z-index: 50; flex-shrink: 0;
 }
-.nav-logo { font-size: 22px; font-weight: 850; letter-spacing: -0.02em; color: #193b36; cursor: pointer; display: inline-flex; align-items: center; }
-.nav-logo span { color: #df684f; }
-:root[data-theme="dark"] .nav-logo { color: #F2F2F4; }
-:root[data-theme="dark"] .nav-logo span { color: #F07A62; }
+.tgo-brand-group { display: inline-flex; align-items: center; gap: 12px; min-width: 0; }
+.nav-logo { font-size: 20px; font-weight: 850; letter-spacing: -0.02em; color: var(--logo-main); cursor: pointer; display: inline-flex; align-items: center; flex-shrink: 0; text-decoration: none; }
+.nav-logo span { color: var(--logo-accent); }
+.tgo-divider { width: 1px; height: 18px; background: var(--logo-divider); flex-shrink: 0; }
+.tgo-sub-brand { font-size: 14.5px; font-weight: 800; color: var(--logo-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 560px) {
+  .top-nav { padding: 10px 14px; }
+  .tgo-brand-group { gap: 8px; }
+  .tgo-sub-brand { font-size: 14px; }
+  .nav-deck-subtitle { max-width: 44vw; }
+}
 .nav-deck-subtitle {
   font-size: 0.88rem; font-weight: 700; color: var(--fg2);
   background: var(--bg2); padding: 5px 14px; border-radius: 20px; border: 1.5px solid var(--border);
@@ -203,7 +220,11 @@ html, body {
 
 <div id="app">
   <nav class="top-nav">
-    <div class="nav-logo cn-text" onclick="location.href='index.html'">Tango<span>go</span></div>
+    <div class="tgo-brand-group">
+      <a class="nav-logo cn-text" href="index.html">Tango<span>go</span></a>
+      <span class="tgo-divider" aria-hidden="true"></span>
+      <span class="tgo-sub-brand">方块</span>
+    </div>
     <div class="nav-deck-subtitle cn-text" id="deckSubtitle">落字模式</div>
   </nav>
 
