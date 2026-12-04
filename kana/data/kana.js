@@ -15,6 +15,13 @@
     { id: 'wa', label: 'わ行', kana: ['わ', 'を', 'ん'] }
   ];
 
+  const DAKUON_ROWS = [
+    { id: 'ga', label: 'が行', kana: ['が', 'ぎ', 'ぐ', 'げ', 'ご'] },
+    { id: 'za', label: 'ざ行', kana: ['ざ', 'じ', 'ず', 'ぜ', 'ぞ'] },
+    { id: 'da', label: 'だ行', kana: ['だ', 'ぢ', 'づ', 'で', 'ど'] },
+    { id: 'ba', label: 'ば行', kana: ['ば', 'び', 'ぶ', 'べ', 'ぼ'] }
+  ];
+
   const KANA_DATA = [
     // ==================== 清音 (seion: 46) ====================
     { id: 'kana_a_3042', hiragana: 'あ', katakana: 'ア', romaji: 'a', aliases: [], group: 'seion', row: 'a', advanced: false },
@@ -74,29 +81,29 @@
     { id: 'kana_n_3093', hiragana: 'ん', katakana: 'ン', romaji: 'n', aliases: ['nn', "n'"], group: 'seion', row: 'wa', advanced: false },
 
     // ==================== 浊音 (dakuon: 20) ====================
-    { id: 'kana_ga_304c', hiragana: 'が', katakana: 'ガ', romaji: 'ga', aliases: [], group: 'dakuon', row: null, advanced: false },
-    { id: 'kana_gi_304e', hiragana: 'ぎ', katakana: 'ギ', romaji: 'gi', aliases: [], group: 'dakuon', row: null, advanced: false },
-    { id: 'kana_gu_3050', hiragana: 'ぐ', katakana: 'グ', romaji: 'gu', aliases: [], group: 'dakuon', row: null, advanced: false },
-    { id: 'kana_ge_3052', hiragana: 'げ', katakana: 'ゲ', romaji: 'ge', aliases: [], group: 'dakuon', row: null, advanced: false },
-    { id: 'kana_go_3054', hiragana: 'ご', katakana: 'ゴ', romaji: 'go', aliases: [], group: 'dakuon', row: null, advanced: false },
+    { id: 'kana_ga_304c', hiragana: 'が', katakana: 'ガ', romaji: 'ga', aliases: [], group: 'dakuon', row: 'ga', advanced: false },
+    { id: 'kana_gi_304e', hiragana: 'ぎ', katakana: 'ギ', romaji: 'gi', aliases: [], group: 'dakuon', row: 'ga', advanced: false },
+    { id: 'kana_gu_3050', hiragana: 'ぐ', katakana: 'グ', romaji: 'gu', aliases: [], group: 'dakuon', row: 'ga', advanced: false },
+    { id: 'kana_ge_3052', hiragana: 'げ', katakana: 'ゲ', romaji: 'ge', aliases: [], group: 'dakuon', row: 'ga', advanced: false },
+    { id: 'kana_go_3054', hiragana: 'ご', katakana: 'ゴ', romaji: 'go', aliases: [], group: 'dakuon', row: 'ga', advanced: false },
 
-    { id: 'kana_za_3056', hiragana: 'ざ', katakana: 'ザ', romaji: 'za', aliases: [], group: 'dakuon', row: null, advanced: false },
-    { id: 'kana_ji_3058', hiragana: 'じ', katakana: 'ジ', romaji: 'ji', aliases: ['zi'], group: 'dakuon', row: null, advanced: false },
-    { id: 'kana_zu_305a', hiragana: 'ず', katakana: 'ズ', romaji: 'zu', aliases: [], group: 'dakuon', row: null, advanced: false },
-    { id: 'kana_ze_305c', hiragana: 'ぜ', katakana: 'ゼ', romaji: 'ze', aliases: [], group: 'dakuon', row: null, advanced: false },
-    { id: 'kana_zo_305e', hiragana: 'ぞ', katakana: 'ゾ', romaji: 'zo', aliases: [], group: 'dakuon', row: null, advanced: false },
+    { id: 'kana_za_3056', hiragana: 'ざ', katakana: 'ザ', romaji: 'za', aliases: [], group: 'dakuon', row: 'za', advanced: false },
+    { id: 'kana_ji_3058', hiragana: 'じ', katakana: 'ジ', romaji: 'ji', aliases: ['zi'], group: 'dakuon', row: 'za', advanced: false },
+    { id: 'kana_zu_305a', hiragana: 'ず', katakana: 'ズ', romaji: 'zu', aliases: [], group: 'dakuon', row: 'za', advanced: false },
+    { id: 'kana_ze_305c', hiragana: 'ぜ', katakana: 'ゼ', romaji: 'ze', aliases: [], group: 'dakuon', row: 'za', advanced: false },
+    { id: 'kana_zo_305e', hiragana: 'ぞ', katakana: 'ゾ', romaji: 'zo', aliases: [], group: 'dakuon', row: 'za', advanced: false },
 
-    { id: 'kana_da_3060', hiragana: 'だ', katakana: 'ダ', romaji: 'da', aliases: [], group: 'dakuon', row: null, advanced: false },
-    { id: 'kana_di_3062', hiragana: 'ぢ', katakana: 'ヂ', romaji: 'di', aliases: ['ji'], group: 'dakuon', row: null, advanced: true },
-    { id: 'kana_du_3065', hiragana: 'づ', katakana: 'ヅ', romaji: 'du', aliases: ['zu'], group: 'dakuon', row: null, advanced: true },
-    { id: 'kana_de_3067', hiragana: 'で', katakana: 'デ', romaji: 'de', aliases: [], group: 'dakuon', row: null, advanced: false },
-    { id: 'kana_do_3069', hiragana: 'ど', katakana: 'ド', romaji: 'do', aliases: [], group: 'dakuon', row: null, advanced: false },
+    { id: 'kana_da_3060', hiragana: 'だ', katakana: 'ダ', romaji: 'da', aliases: [], group: 'dakuon', row: 'da', advanced: false },
+    { id: 'kana_di_3062', hiragana: 'ぢ', katakana: 'ヂ', romaji: 'di', aliases: ['ji'], group: 'dakuon', row: 'da', advanced: true },
+    { id: 'kana_du_3065', hiragana: 'づ', katakana: 'ヅ', romaji: 'du', aliases: ['zu'], group: 'dakuon', row: 'da', advanced: true },
+    { id: 'kana_de_3067', hiragana: 'で', katakana: 'デ', romaji: 'de', aliases: [], group: 'dakuon', row: 'da', advanced: false },
+    { id: 'kana_do_3069', hiragana: 'ど', katakana: 'ド', romaji: 'do', aliases: [], group: 'dakuon', row: 'da', advanced: false },
 
-    { id: 'kana_ba_3070', hiragana: 'ば', katakana: 'バ', romaji: 'ba', aliases: [], group: 'dakuon', row: null, advanced: false },
-    { id: 'kana_bi_3073', hiragana: 'び', katakana: 'ビ', romaji: 'bi', aliases: [], group: 'dakuon', row: null, advanced: false },
-    { id: 'kana_bu_3076', hiragana: 'ぶ', katakana: 'ブ', romaji: 'bu', aliases: [], group: 'dakuon', row: null, advanced: false },
-    { id: 'kana_be_3079', hiragana: 'べ', katakana: 'ベ', romaji: 'be', aliases: [], group: 'dakuon', row: null, advanced: false },
-    { id: 'kana_bo_307c', hiragana: 'ぼ', katakana: 'ボ', romaji: 'bo', aliases: [], group: 'dakuon', row: null, advanced: false },
+    { id: 'kana_ba_3070', hiragana: 'ば', katakana: 'バ', romaji: 'ba', aliases: [], group: 'dakuon', row: 'ba', advanced: false },
+    { id: 'kana_bi_3073', hiragana: 'び', katakana: 'ビ', romaji: 'bi', aliases: [], group: 'dakuon', row: 'ba', advanced: false },
+    { id: 'kana_bu_3076', hiragana: 'ぶ', katakana: 'ブ', romaji: 'bu', aliases: [], group: 'dakuon', row: 'ba', advanced: false },
+    { id: 'kana_be_3079', hiragana: 'べ', katakana: 'ベ', romaji: 'be', aliases: [], group: 'dakuon', row: 'ba', advanced: false },
+    { id: 'kana_bo_307c', hiragana: 'ぼ', katakana: 'ボ', romaji: 'bo', aliases: [], group: 'dakuon', row: 'ba', advanced: false },
 
     // ==================== 半浊音 (handakuon: 5) ====================
     { id: 'kana_pa_3071', hiragana: 'ぱ', katakana: 'パ', romaji: 'pa', aliases: [], group: 'handakuon', row: null, advanced: false },
@@ -257,11 +264,15 @@
    * @param {string} opts.scope - seion / dakuon / handakuon / yoon / special / advanced / all
    * @param {string[]} opts.kinds - 当前模式所需字段，如 ['hiragana', 'katakana'] 或 ['katakana', 'romaji']
    * @param {boolean} [opts.includeAdvanced=false] - 是否在含罗马音模式下包含 advanced 条目
+   * @param {string[]|null} [opts.rows=null] - 可选清音行 id 数组（如 ['a', 'ka']），仅在 scope === 'seion' 时生效
    */
-  function getKanaPool({ scope = 'seion', kinds = ['hiragana', 'katakana'], includeAdvanced = false } = {}) {
+  function getKanaPool({ scope = 'seion', kinds = ['hiragana', 'katakana'], includeAdvanced = false, rows = null } = {}) {
     const reqKinds = Array.isArray(kinds) && kinds.length ? kinds : ['hiragana', 'katakana'];
     const usesRomaji = reqKinds.includes('romaji');
     const allowAdvanced = scope === 'advanced' || (!usesRomaji) || Boolean(includeAdvanced);
+    const activeRows = Array.isArray(rows) ? rows : (Array.isArray(getKanaPool._activeRows) ? getKanaPool._activeRows : null);
+    const filterByRow = (scope === 'seion' || scope === 'dakuon') && Array.isArray(activeRows) && activeRows.length > 0 && !activeRows.includes('all');
+    const rowSet = filterByRow ? new Set(activeRows) : null;
 
     return KANA_DATA.filter((item) => {
       if (!item || !item.id) return false;
@@ -272,7 +283,9 @@
       if (!allowAdvanced && item.advanced) return false;
       if (scope === 'all') return true;
       if (scope === 'advanced') return item.group === 'dakuon' || item.group === 'handakuon' || item.advanced;
-      return item.group === scope;
+      if (item.group !== scope) return false;
+      if (rowSet && (!item.row || !rowSet.has(item.row))) return false;
+      return true;
     });
   }
 
@@ -282,6 +295,7 @@
   }
 
   global.KANA_ROWS = KANA_ROWS;
+  global.DAKUON_ROWS = DAKUON_ROWS;
   global.KANA_DATA = KANA_DATA;
   global.validateKanaData = () => validateKanaData(KANA_DATA);
   global.getKanaPool = getKanaPool;
