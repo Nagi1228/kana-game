@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f6f5ef">
-  <meta name="description" content="かなゲーム · Tangogo — 五十音平假名、片假名与罗马音交互练习。">
-  <title>かなゲーム · Tangogo</title>
+  <meta name="description" content="假名游戏 · Tangogo — 五十音平假名、片假名与罗马音交互练习。">
+  <title>假名游戏 · Tangogo</title>
   <link rel="icon" type="image/png" sizes="512x512" href="../favicon.png?v=3">
   <link rel="apple-touch-icon" href="../favicon.png?v=3">
   <meta name="color-scheme" content="light dark">
@@ -25,6 +25,314 @@
   </script>
   <link rel="stylesheet" href="./styles/tokens.css">
   <link rel="stylesheet" href="./styles/app.css">
+  <style>
+    /* P27/P28: 左侧介绍区排版、放大比例、固定定位与响应式适配 */
+    .intro-column {
+      max-width: 460px;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      align-self: start;
+      margin-top: 152px;
+      padding-top: 0;
+    }
+    .intro-column h1 {
+      font-size: clamp(45px, 5vw, 69px);
+      letter-spacing: 0.04em;
+      word-spacing: 0.14em;
+      margin: 0 0 8px;
+    }
+    .intro-column h1 span {
+      margin-left: 0;
+    }
+    .hero-doodle {
+      width: 100%;
+      max-width: 360px;
+      height: 210px;
+      margin: 26px auto 22px;
+    }
+    .doodle-card {
+      width: 120px;
+      height: 135px;
+      border-radius: 18px;
+      gap: 6px;
+    }
+    .doodle-card span { font-size: 52px; }
+    .doodle-card small { font-size: 13px; }
+    .doodle-one { left: 34px; top: 14px; }
+    .doodle-link { left: 158px; top: 56px; font-size: 36px; }
+    .doodle-two { left: 204px; top: 44px; }
+    .doodle-spark { right: 20px; top: 10px; font-size: 39px; }
+    .intro-foot {
+      font-size: 17px;
+      font-weight: 600;
+      color: var(--ink-2);
+    }
+
+    /* P29: 统一范围区、自选行网格、更多设置、防溢出与手机页眉 */
+    .setup-panel,
+    .setup-row,
+    .chip-row,
+    .segmented,
+    .more-settings,
+    .settings-content,
+    .mole-options,
+    .mole-opt {
+      min-width: 0;
+      max-width: 100%;
+    }
+    .scope-chip.disabled,
+    .scope-chip[aria-disabled="true"] {
+      opacity: 0.42;
+      cursor: not-allowed;
+      background: transparent;
+      border-color: var(--line);
+      color: var(--muted);
+    }
+    .scope-chip.disabled:hover,
+    .scope-chip[aria-disabled="true"]:hover {
+      border-color: var(--line);
+    }
+    .custom-rows-panel {
+      margin: 10px 0 6px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: var(--field);
+      border: 1px solid var(--line);
+    }
+    .custom-rows-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+      font-size: 12.5px;
+      color: var(--ink-2);
+    }
+    .custom-rows-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .rows-action-btn {
+      background: none;
+      border: none;
+      padding: 2px 4px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--tomato);
+      cursor: pointer;
+    }
+    .rows-action-btn:hover { text-decoration: underline; }
+    .custom-rows-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 6px;
+    }
+    .custom-rows-grid .row-chip {
+      width: 100%;
+      padding: 6px 4px;
+      text-align: center;
+      font-size: 12.5px;
+    }
+    .custom-rows-foot {
+      margin-top: 9px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .custom-rows-warning {
+      color: var(--bad);
+      font-weight: 700;
+    }
+    /* P30: 重排更多设置、打地鼠右侧倒计时进度条与响应式 */
+    .settings-rows {
+      display: flex;
+      flex-direction: column;
+      margin-top: 8px;
+    }
+    .setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: 48px;
+      padding: 6px 0;
+      border-top: 1px solid var(--line);
+      min-width: 0;
+      max-width: 100%;
+    }
+    .setting-row-label {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--ink);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .setting-row .segmented {
+      display: flex;
+      flex-wrap: nowrap;
+      min-width: 0;
+    }
+    .setting-row .segmented button {
+      height: 36px;
+      padding: 0 12px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      white-space: nowrap;
+    }
+    .setting-row .switch-line {
+      min-height: 36px;
+      padding: 0;
+      margin: 0;
+      border: 0;
+      background: transparent;
+      display: inline-flex;
+      align-items: center;
+      justify-content: flex-end;
+      width: auto;
+    }
+    /* P31: 顶部倒计时卡片容器与手机端换行适配 */
+    .hud-stats-wrap {
+      display: flex;
+      align-items: center;
+      gap: clamp(12px, 1.8vw, 22px);
+      min-width: 0;
+    }
+    .start-button[aria-disabled="true"],
+    .start-button:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+      transform: none;
+      box-shadow: none;
+    }
+    .panel-note {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .panel-note b { color: var(--ink); }
+
+    @media (max-width: 980px) {
+      .home-layout {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .intro-column {
+        max-width: none;
+        align-self: auto;
+        margin-top: 0;
+        display: grid;
+        grid-template-columns: 1fr 260px;
+        align-items: center;
+        column-gap: 18px;
+      }
+      .intro-column h1 { font-size: clamp(42px, 6vw, 49px); margin: 0 0 6px; }
+      .hero-doodle {
+        grid-column: 2;
+        grid-row: 1 / 3;
+        height: 190px;
+        margin: 0 auto;
+        transform: scale(0.76);
+        transform-origin: center;
+      }
+      .intro-foot { grid-column: 1; margin-top: 8px; }
+    }
+
+    @media (max-width: 620px) {
+      .hud-stats-wrap {
+        grid-column: 1 / -1;
+        grid-row: 2;
+        border-top: 1px solid var(--line);
+        padding-top: 9px;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      .hud-stats-wrap .hud-stats {
+        border-top: 0;
+        padding-top: 0;
+        gap: 16px;
+      }
+      .home-layout { padding-top: 24px; gap: 20px; }
+      .intro-column {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        position: static;
+      }
+      .intro-column h1 {
+        font-size: 45px;
+        max-width: 100%;
+        margin: 0;
+      }
+      .hero-doodle {
+        position: relative;
+        right: auto;
+        top: auto;
+        width: 340px;
+        max-width: none;
+        height: 206px;
+        margin: 18px 0 14px;
+        transform: none;
+        opacity: 1;
+      }
+      .doodle-one { left: 20px; top: 12px; }
+      .doodle-link { left: 144px; top: 54px; }
+      .doodle-two { left: 190px; top: 42px; }
+      .doodle-spark { right: 16px; top: 10px; }
+      .intro-foot { margin-top: 0; }
+      .custom-rows-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+      .segmented { flex-wrap: wrap; }
+    }
+
+    @media (max-width: 560px) {
+      .tgo-header-inner { gap: 8px; }
+      .tgo-home-link { height: 32px; padding: 0 9px; font-size: 12px; }
+      .tgo-home-link .home-link-extra { display: none; }
+      .fullscreen-button { width: 32px; height: 32px; padding: 0; justify-content: center; }
+      .fullscreen-button b { display: none; }
+      .icon-button { width: 32px; height: 32px; }
+      .tgo-user-capsule { height: 32px; padding: 2px; }
+      .tgo-header-actions { gap: 5px; }
+      .setting-row.setting-row-stack {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
+        padding: 10px 0;
+      }
+      .setting-row.setting-row-stack .segmented {
+        width: 100%;
+      }
+      .setting-row.setting-row-stack .segmented button {
+        flex: 1 1 0;
+        padding: 0 6px;
+        font-size: 12.5px;
+      }
+    }
+
+    @media (max-width: 370px) {
+      .tgo-logo { font-size: 18px; }
+      .tgo-home-link { height: 30px; padding: 0 7px; font-size: 11.5px; }
+      .fullscreen-button, .icon-button { width: 30px; height: 30px; font-size: 14px; }
+      .tgo-user-capsule { height: 30px; padding: 2px; }
+      .tgo-avatar-glyph { width: 24px; height: 24px; font-size: 11px; }
+      .tgo-header-actions { gap: 4px; }
+      .intro-column { width: 100%; min-width: 0; }
+      .intro-column h1 { font-size: 42px; max-width: 100%; }
+      .intro-column h1 span { display: block; margin-left: 0; }
+      .hero-doodle {
+        transform: scale(0.8);
+        transform-origin: top left;
+        margin-right: -68px;
+        margin-bottom: -24px;
+      }
+      .custom-rows-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+  </style>
 </head>
 <body>
   <header class="tgo-header">
@@ -32,12 +340,12 @@
       <div class="tgo-brand-group">
         <a class="tgo-logo" href="../index.html">Tango<span>go</span></a>
         <span class="tgo-divider" aria-hidden="true"></span>
-        <span class="tgo-sub-brand" id="brand-home">かなゲーム · 五十音练习</span>
+        <span class="tgo-sub-brand" id="brand-home">假名游戏</span>
       </div>
 
       <div class="tgo-header-actions">
-        <a class="tgo-home-link" href="../index.html" id="back-to-tangogo-link">← 返回 Tangogo 首页</a>
-        <button class="fullscreen-button" id="fullscreen-button" type="button" aria-pressed="false" title="进入全屏"><span aria-hidden="true">⛶</span><b id="fullscreen-label">全屏</b></button>
+        <a class="tgo-home-link" href="../index.html" id="back-to-tangogo-link" aria-label="返回 Tangogo 首页">← <span class="home-link-extra">返回 Tangogo </span>首页</a>
+        <button class="fullscreen-button" id="fullscreen-button" type="button" aria-pressed="false" aria-label="进入全屏" title="进入全屏"><span aria-hidden="true">⛶</span><b id="fullscreen-label">全屏</b></button>
         <button class="icon-button" id="theme-toggle-btn" type="button" aria-label="切换深浅主题" title="切换深浅主题">
           <span class="moon-icon">☾</span>
           <span class="sun-icon">☀</span>
@@ -56,23 +364,20 @@
       <section class="screen home-screen active" id="home-screen" aria-labelledby="home-title">
         <div class="home-layout">
           <div class="intro-column">
-            <div class="eyebrow"><span class="eyebrow-line"></span> かなゲーム · 五十音练习</div>
-            <h1 id="home-title">假名，<span>配起来。</span></h1>
-            <p class="intro-copy">认一认，配一配，再把清浊拗音练熟。<br>今天的五十音练习，从一局开始。</p>
+            <h1 id="home-title">假名， <span>配起来。</span></h1>
             <div class="hero-doodle" aria-hidden="true">
-              <div class="doodle-card doodle-one"><span>あ</span><small>A</small></div>
+              <div class="doodle-card doodle-one"><span>あ</span><small>a</small></div>
               <div class="doodle-link">↔</div>
-              <div class="doodle-card doodle-two"><span>ア</span><small>A</small></div>
+              <div class="doodle-card doodle-two"><span>ア</span><small>a</small></div>
               <div class="doodle-spark">✳</div>
-              <div class="doodle-caption">同一个声音，不同的样子</div>
             </div>
-            <div class="intro-foot"><span class="tiny-stamp">01</span> 游客离线即玩 · 登录后自动云端同步统计</div>
+            <div class="intro-foot">点击即玩 · 登录后自动云端同步统计</div>
           </div>
 
           <div class="setup-panel">
             <div class="panel-heading">
               <div><span class="step-label">准备开始</span><h2>选一种挑战</h2></div>
-              <span class="mode-count"><b>05</b> MODES</span>
+              <span class="mode-count"><b>5</b> MODES</span>
             </div>
             <div class="mode-grid" id="mode-grid" role="group" aria-label="选择游戏模式">
               <button class="mode-card selected" type="button" data-mode="kana-kata" aria-pressed="true">
@@ -105,82 +410,76 @@
                 <button class="scope-chip" type="button" data-scope="dakuon" aria-pressed="false">浊音</button>
                 <button class="scope-chip" type="button" data-scope="handakuon" aria-pressed="false">半浊音</button>
                 <button class="scope-chip" type="button" data-scope="yoon" aria-pressed="false">拗音</button>
-                <button class="scope-chip" type="button" data-scope="special" aria-pressed="false">特殊组合</button>
-                <button class="scope-chip" type="button" data-scope="advanced" aria-pressed="false">进阶</button>
                 <button class="scope-chip" type="button" data-scope="all" aria-pressed="false">全部</button>
+                <button class="scope-chip custom-rows-chip" id="custom-rows-toggle" type="button" aria-expanded="false" aria-pressed="false">自选行 ▾</button>
               </div>
             </div>
 
-            <div class="setup-row hidden" id="romaji-script-row">
-              <div class="setup-label"><strong>假名类型</strong><span>选择配对的假名字符</span></div>
-              <div class="segmented mole-seg" role="group" aria-label="罗马音配对假名类型">
-                <button type="button" class="romaji-script-btn active" data-rscript="hiragana" aria-pressed="true">平假名</button>
-                <button type="button" class="romaji-script-btn" data-rscript="katakana" aria-pressed="false">片假名</button>
+            <div class="custom-rows-panel hidden" id="custom-rows-panel">
+              <div class="custom-rows-head">
+                <strong id="custom-rows-title">自选清音行</strong>
+                <div class="custom-rows-actions">
+                  <button type="button" class="rows-action-btn" id="rows-select-all">全选</button>
+                  <button type="button" class="rows-action-btn" id="rows-clear-all">清空</button>
+                </div>
+              </div>
+              <div class="custom-rows-grid" id="custom-rows-grid" role="group" aria-label="选择假名行"></div>
+              <div class="custom-rows-foot">
+                <span id="custom-rows-summary">已选 0 行 · 0 个假名</span>
+                <span class="custom-rows-warning hidden" id="custom-rows-warning"></span>
               </div>
             </div>
 
-            <div class="setup-row mole-setup hidden" id="mole-setup">
-              <div class="setup-label"><strong>打地鼠设置</strong><span>选范围与类型，固定 60 秒</span>
-                <div class="mole-speed-wrap"><b>速度</b>
+            <details class="more-settings" id="more-settings">
+              <summary><span>更多设置</span><span class="summary-note" id="settings-summary-note">倒计时：关 · 音效：开</span><span class="chevron">⌄</span></summary>
+              <div class="settings-rows">
+                <div class="setting-row hidden" id="romaji-script-row">
+                  <span class="setting-row-label">假名类型</span>
+                  <div class="segmented mole-seg" role="group" aria-label="假名类型">
+                    <button type="button" class="romaji-script-btn active" data-rscript="hiragana" aria-pressed="true">平假名</button>
+                    <button type="button" class="romaji-script-btn" data-rscript="katakana" aria-pressed="false">片假名</button>
+                  </div>
+                </div>
+
+                <div class="setting-row hidden" id="mole-speed-row">
+                  <span class="setting-row-label">速度</span>
                   <div class="segmented mole-seg mole-seg-sm" role="group" aria-label="速度">
                     <button type="button" class="mole-speed" data-speed="slow" aria-pressed="false">慢</button>
                     <button type="button" class="mole-speed active" data-speed="mid" aria-pressed="true">中</button>
                     <button type="button" class="mole-speed" data-speed="fast" aria-pressed="false">快</button>
                   </div>
                 </div>
-              </div>
-              <div class="mole-options">
-                <div class="mole-opt"><span class="mole-opt-label">范围</span>
-                  <div class="chip-row mole-rows" role="group" aria-label="打地鼠范围">
-                    <button class="scope-chip mole-scope-chip active" type="button" data-mscope="seion" aria-pressed="true">清音按行</button>
-                    <button class="scope-chip mole-scope-chip" type="button" data-mscope="dakuon" aria-pressed="false">浊音</button>
-                    <button class="scope-chip mole-scope-chip" type="button" data-mscope="handakuon" aria-pressed="false">半浊音</button>
-                    <button class="scope-chip mole-scope-chip" type="button" data-mscope="yoon" aria-pressed="false">拗音</button>
-                    <button class="scope-chip mole-scope-chip" type="button" data-mscope="advanced" aria-pressed="false">进阶</button>
-                  </div>
-                </div>
-                <div class="chip-row mole-rows" id="mole-rows-wrap" role="group" aria-label="选择清音假名行">
-                  <button class="scope-chip row-chip active" type="button" data-row="a" aria-pressed="true">あ行</button>
-                  <button class="scope-chip row-chip active" type="button" data-row="ka" aria-pressed="true">か行</button>
-                  <button class="scope-chip row-chip" type="button" data-row="sa" aria-pressed="false">さ行</button>
-                  <button class="scope-chip row-chip" type="button" data-row="ta" aria-pressed="false">た行</button>
-                  <button class="scope-chip row-chip" type="button" data-row="na" aria-pressed="false">な行</button>
-                  <button class="scope-chip row-chip" type="button" data-row="ha" aria-pressed="false">は行</button>
-                  <button class="scope-chip row-chip" type="button" data-row="ma" aria-pressed="false">ま行</button>
-                  <button class="scope-chip row-chip" type="button" data-row="ya" aria-pressed="false">や行</button>
-                  <button class="scope-chip row-chip" type="button" data-row="ra" aria-pressed="false">ら行</button>
-                  <button class="scope-chip row-chip" type="button" data-row="wa" aria-pressed="false">わ行</button>
-                  <button class="scope-chip row-chip" type="button" data-row="all" aria-pressed="false">全部</button>
-                </div>
-                <div class="mole-opt" id="mole-script-opt"><span class="mole-opt-label">类型</span>
-                  <div class="segmented mole-scripts" role="group" aria-label="假名类型">
+
+                <div class="setting-row setting-row-stack hidden" id="mole-script-opt">
+                  <span class="setting-row-label">类型</span>
+                  <div class="segmented mole-scripts" role="group" aria-label="类型">
                     <button type="button" class="mole-script" data-script="hiragana" aria-pressed="false">平假名</button>
                     <button type="button" class="mole-script" data-script="katakana" aria-pressed="false">片假名</button>
                     <button type="button" class="mole-script active" data-script="mixed" aria-pressed="true">混合</button>
                     <button type="button" class="mole-script" data-script="pair" aria-pressed="false">平片互认</button>
                   </div>
                 </div>
-                <div class="mole-opt hidden" id="mole-dir-opt"><span class="mole-opt-label">方向</span>
-                  <div class="segmented mole-seg" role="group" aria-label="互认方向">
-                    <button type="button" class="mole-dir" data-dir="h2k" aria-pressed="false">平 → 片</button>
-                    <button type="button" class="mole-dir" data-dir="k2h" aria-pressed="false">片 → 平</button>
-                    <button type="button" class="mole-dir active" data-dir="mixed" aria-pressed="true">混合</button>
-                  </div>
-                </div>
-                <p class="mole-best" id="mole-best">本机最高分 <b>0</b></p>
-              </div>
-            </div>
 
-            <details class="more-settings">
-              <summary><span>更多设置</span><span class="summary-note">计时与音效</span><span class="chevron">⌄</span></summary>
-              <div class="settings-content">
-                <label class="switch-line"><span><b>倒计时</b><small>挑战节奏更快一些</small></span><input id="timer-toggle" type="checkbox"><i class="switch-ui"></i></label>
-                <label class="timer-select hidden" id="timer-select-wrap">每局时长<select id="timer-duration"><option value="60">60s</option><option value="90" selected>90s</option><option value="120">120s</option></select></label>
-                <label class="switch-line"><span><b>音效</b><small>匹配与点击反馈</small></span><input id="sound-toggle" type="checkbox" checked><i class="switch-ui"></i></label>
+                <div class="setting-row setting-row-stack" id="timer-seg-row">
+                  <span class="setting-row-label">倒计时</span>
+                  <div class="segmented mole-seg" role="group" aria-label="倒计时">
+                    <button type="button" class="timer-seg-btn active" data-timer="off" aria-pressed="true">关</button>
+                    <button type="button" class="timer-seg-btn" data-timer="60" aria-pressed="false">60秒</button>
+                    <button type="button" class="timer-seg-btn" data-timer="90" aria-pressed="false">90秒</button>
+                    <button type="button" class="timer-seg-btn" data-timer="120" aria-pressed="false">120秒</button>
+                  </div>
+                  <input id="timer-toggle" type="checkbox" class="hidden" aria-hidden="true">
+                  <select id="timer-duration" class="hidden" aria-hidden="true"><option value="60">60s</option><option value="90" selected>90s</option><option value="120">120s</option></select>
+                </div>
+
+                <div class="setting-row" id="sound-setting-row">
+                  <span class="setting-row-label">音效</span>
+                  <label class="switch-line" aria-label="音效开关"><input id="sound-toggle" type="checkbox" checked><i class="switch-ui"></i></label>
+                </div>
               </div>
             </details>
             <button class="start-button" id="start-button" type="button"><span>开始游戏</span><b aria-hidden="true">→</b></button>
-            <p class="panel-note"><span>✳</span> 每局随机出题，错误后也可以继续尝试</p>
+            <p class="panel-note" id="panel-note"><span>✳</span> <span id="panel-note-default">每局随机出题，错误后也可以继续尝试</span><span id="mole-best" class="hidden">本机最高分 <b>0</b></span></p>
           </div>
         </div>
       </section>
@@ -189,9 +488,15 @@
         <div class="game-hud">
           <button class="back-button" id="game-home" type="button"><span>←</span> 退出</button>
           <div class="game-heading"><span class="live-dot"></span><div><h1 id="game-title">平假名 × 片假名</h1><p id="game-subtitle">清音 · 找到同一个读音</p></div></div>
-          <div class="hud-stats">
-            <div class="stat-item score-stat"><span>得分</span><strong id="score-value">000</strong></div>
-            <div class="stat-item accuracy-stat"><span>首次正确率</span><strong id="accuracy-value">100%</strong><small id="mistake-count">0 次失误</small></div>
+          <div class="hud-stats-wrap">
+            <div class="mole-meter time hidden" id="hud-timer-card" aria-live="polite">
+              <span>倒计时</span>
+              <strong id="hud-timer-value">90</strong>
+            </div>
+            <div class="hud-stats">
+              <div class="stat-item score-stat"><span>得分</span><strong id="score-value">000</strong></div>
+              <div class="stat-item accuracy-stat"><span>首次正确率</span><strong id="accuracy-value">100%</strong><small id="mistake-count">0 次失误</small></div>
+            </div>
           </div>
           <div class="toolbar-actions"><button class="small-action" id="restart-button" type="button" title="重新开始">⟲ <span>重开</span></button><button class="small-action" id="pause-button" type="button" title="暂停游戏">Ⅱ <span>暂停</span></button></div>
         </div>
@@ -219,23 +524,21 @@
             <span class="side-progress-detail" id="side-progress-detail">完成配对</span>
             <span class="stage-badge hidden" id="stage-badge">第 1 关</span>
             <span class="vertical-track"><i id="progress-fill"></i></span>
-            <span id="timer-display" class="timer-display hidden">01:30</span>
           </aside>
           <div class="celebration-burst hidden" id="celebration-burst" aria-hidden="true"><span class="celebration-emoji">🎉</span><strong>合成成功！</strong><i>✦</i><b>✧</b></div>
         </div>
         <div class="game-bottom">
-          <span><b id="round-note">第 1 局</b> <i>·</i> <a href="../index.html" style="text-decoration:underline; text-underline-offset:3px;">返回 Tangogo 首页</a></span>
+          <span><b id="round-note">第 1 局</b></span>
           <button class="text-button" id="game-sound" type="button">♫ <span>音效开启</span></button>
         </div>
       </section>
 
       <section class="screen result-screen" id="result-screen" aria-labelledby="result-title" hidden>
         <div class="result-wrap">
-          <div class="result-topline">
-            <button class="back-button" id="result-home" type="button"><span>←</span> 返回假名首页</button>
-            <a class="tgo-home-link" href="../index.html">返回 Tangogo 首页</a>
+          <div class="result-topline" hidden>
+            <button class="back-button" id="result-home" type="button" hidden><span>←</span> 返回假名首页</button>
           </div>
-          <div class="result-hero"><div class="result-confetti" aria-hidden="true"><i>✳</i><b>あ</b><em>!</em></div><p class="eyebrow"><span class="eyebrow-line"></span> 练习完成</p><h1 id="result-title">配得漂亮！</h1><p id="result-description">再来一轮，把刚才的节奏保持住。</p></div>
+          <div class="result-hero"><div class="result-confetti" aria-hidden="true"><i>✳</i><b>あ</b><em>!</em></div><h1 id="result-title">配得漂亮！</h1><p id="result-description">再来一轮，把刚才的节奏保持住。</p></div>
           <div class="result-score-card"><div><span>本局得分</span><strong id="final-score">000</strong></div><span class="score-unit">POINTS</span><div class="score-seal">KANA<br>MASTER</div></div>
           <div class="result-metrics"><div><span id="final-completion-label">完成进度</span><strong id="final-completion">8 / 8</strong></div><div><span id="final-accuracy-label">首次尝试正确率</span><strong id="final-accuracy">100%</strong></div><div><span>用时</span><strong id="final-time">00:00</strong></div></div>
           <div class="mole-ranking mole-errors" id="mole-errors">
@@ -247,12 +550,12 @@
             <ol class="ranking-list" id="ranking-list"></ol>
           </div>
           <div class="review-hint hidden" id="review-hint"><span class="review-icon">↺</span><div><b>有几个字符值得再看一眼</b><small id="review-description">复习一下本局出错的内容。</small></div><button id="review-button" type="button">复习易错 <span>→</span></button></div>
-          <div class="result-actions"><button class="start-button" id="play-again-button" type="button"><span>再玩一次</span><b aria-hidden="true">→</b></button><button class="secondary-button" id="result-home-secondary" type="button">换一种挑战</button></div>
-          <p class="result-footnote">✳ かなゲーム · Tangogo 五十音练习</p>
+          <div class="result-actions"><button class="start-button" id="play-again-button" type="button"><span>下一关</span><b aria-hidden="true">→</b></button><button class="secondary-button" id="result-home-secondary" type="button">换一种挑战</button></div>
+          <p class="result-footnote">✳ 假名游戏 · Tangogo 五十音练习</p>
         </div>
       </section>
     </main>
-    <footer class="site-footer"><span>かなゲーム · Tangogo <i>·</i> 五十音交互练习</span><span><a href="../about/data/" style="text-decoration:underline; text-underline-offset:3px;">数据来源与致谢</a></span></footer>
+    <footer class="site-footer"><span>假名游戏 · Tangogo <i>·</i> 五十音交互练习</span><span><a href="../about/data/" style="text-decoration:underline; text-underline-offset:3px;">数据来源与致谢</a></span></footer>
   </div>
 
   <!-- Pause Modal -->
