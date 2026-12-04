@@ -29,11 +29,19 @@
     sound: '记住顶部的读音，在洞口敲出对应的假名（支持小键盘 1–9）。',
     pair: '看顶部的假名，敲出它对应的另一种假名（支持小键盘 1–9）。'
   };
-  const MOLE_OPTION_GROUPS = [['.mole-dir', 'dir', 'moleDir'], ['.mole-speed', 'speed', 'moleSpeed']];
+  const MOLE_OPTION_GROUPS = [['.mole-speed', 'speed', 'moleSpeed']];
+  const SETUP_STORAGE_KEY = 'tangogo:kana:setup:v1';
+  const VALID_PRESET_SCOPES = new Set(['seion', 'dakuon', 'handakuon', 'yoon', 'all']);
+  const ROW_CAPABLE_SCOPES = new Set(['seion', 'dakuon']);
+  const MIN_ROWS_BY_MODE = { 'kana-kata': 1, romaji: 1, triple: 1, cascade: 2, mogura: 2 };
+  const MOLE_SPEED_LABELS = { slow: '慢', mid: '中', fast: '快' };
+  const MOLE_SCRIPT_SUMMARY_LABELS = { hiragana: '平假名', katakana: '片假名', mixed: '混合', pair: '平片互认' };
 
   const state = {
     selectedMode: 'kana-kata',
     scope: 'seion',
+    customRowsByScope: { seion: [], dakuon: [] },
+    customRowsOpen: false,
     romajiScript: 'hiragana',
     sound: true,
     paused: false,
@@ -171,6 +179,7 @@
     $('#header-sound-icon').textContent = on ? '♫' : '♪̸';
     $('#game-sound').innerHTML = on ? '♫ <span>音效开启</span>' : '♪̸ <span>音效关闭</span>';
     $('#header-sound').setAttribute('aria-pressed', String(on));
+    if (typeof syncSettingsSummary === 'function') syncSettingsSummary();
     if (on && !wasOn) playTone('good');
   }
 
@@ -200,6 +209,214 @@
     syncFullscreenButton();
   }
 
+  function getRowsForScope(scope) {
+    if (scope === 'dakuon') return window.DAKUON_ROWS || [];
+    if (scope === 'seion') return window.KANA_ROWS || [];
+    return [];
+  }
+
+  function getValidRowIds(scope) {
+    return getRowsForScope(scope).map((r) => r.id);
+  }
+
+  function getActiveCustomRows() {
+    if (!ROW_CAPABLE_SCOPES.has(state.scope)) return [];
+    return state.customRowsByScope[state.scope] || [];
+  }
+
+  function getCustomRowsKanaCount(scope, rows) {
+    const rowSet = new Set(rows);
+    return getRowsForScope(scope).reduce((sum, r) => (rowSet.has(r.id) ? sum + r.kana.length : sum), 0);
+  }
+
+  function saveSetupPrefs() {
+    try {
+      const payload = {
+        scope: state.scope,
+        rows: {
+          seion: (state.customRowsByScope.seion || []).slice(),
+          dakuon: (state.customRowsByScope.dakuon || []).slice()
+        },
+        romajiScript: state.romajiScript,
+        mole: {
+          speed: state.moleSpeed,
+          type: state.moleScript
+        }
+      };
+      localStorage.setItem(SETUP_STORAGE_KEY, JSON.stringify(payload));
+    } catch (_) {}
+  }
+
+  function filterValidRows(scope, arr) {
+    if (!Array.isArray(arr)) return [];
+    const valid = new Set(getValidRowIds(scope));
+    const seen = new Set();
+    return arr.filter((id) => {
+      if (typeof id !== 'string' || !valid.has(id) || seen.has(id)) return false;
+      seen.add(id);
+      return true;
+    });
+  }
+
+  function loadSetupPrefs() {
+    try {
+      const raw = localStorage.getItem(SETUP_STORAGE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object') return;
+
+      if (Array.isArray(parsed.rows)) {
+        state.customRowsByScope.seion = filterValidRows('seion', parsed.rows);
+      } else if (parsed.rows && typeof parsed.rows === 'object') {
+        state.customRowsByScope.seion = filterValidRows('seion', parsed.rows.seion);
+        state.customRowsByScope.dakuon = filterValidRows('dakuon', parsed.rows.dakuon);
+      }
+
+      if (parsed.romajiScript === 'hiragana' || parsed.romajiScript === 'katakana') {
+        state.romajiScript = parsed.romajiScript;
+      }
+
+      if (parsed.mole && typeof parsed.mole === 'object') {
+        if (parsed.mole.speed === 'slow' || parsed.mole.speed === 'mid' || parsed.mole.speed === 'fast') {
+          state.moleSpeed = parsed.mole.speed;
+        }
+        if (parsed.mole.type === 'hiragana' || parsed.mole.type === 'katakana' || parsed.mole.type === 'mixed' || parsed.mole.type === 'pair') {
+          state.moleScript = parsed.mole.type;
+          state.molePlay = state.moleScript === 'pair' ? 'pair' : 'sound';
+        }
+      }
+      state.moleDir = 'mixed';
+
+      if (typeof parsed.scope === 'string' && VALID_PRESET_SCOPES.has(parsed.scope)) {
+        state.scope = parsed.scope;
+      } else {
+        state.scope = 'seion';
+      }
+    } catch (_) {}
+  }
+
+  function renderCustomRowsGrid() {
+    const grid = $('#custom-rows-grid');
+    if (!grid) return;
+    grid.innerHTML = '';
+    const scope = ROW_CAPABLE_SCOPES.has(state.scope) ? state.scope : 'seion';
+    const titleEl = $('#custom-rows-title');
+    if (titleEl) titleEl.textContent = scope === 'dakuon' ? '自选浊音行' : '自选清音行';
+
+    getRowsForScope(scope).forEach((row) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'scope-chip row-chip';
+      btn.dataset.row = row.id;
+      btn.textContent = row.label;
+      btn.setAttribute('aria-pressed', 'false');
+      btn.addEventListener('click', () => {
+        const list = state.customRowsByScope[scope] || (state.customRowsByScope[scope] = []);
+        const idx = list.indexOf(row.id);
+        if (idx >= 0) list.splice(idx, 1);
+        else list.push(row.id);
+        syncScopeUI();
+        saveSetupPrefs();
+      });
+      grid.appendChild(btn);
+    });
+  }
+
+  function syncScopeUI() {
+    if (!VALID_PRESET_SCOPES.has(state.scope)) {
+      state.scope = 'seion';
+    }
+    const rowSupported = ROW_CAPABLE_SCOPES.has(state.scope);
+    if (!rowSupported) {
+      state.customRowsOpen = false;
+    }
+
+    $$('#scope-row .scope-chip[data-scope]').forEach((chip) => {
+      const active = state.scope === chip.dataset.scope;
+      chip.classList.toggle('active', active);
+      chip.setAttribute('aria-pressed', String(active));
+    });
+
+    const activeRows = getActiveCustomRows();
+    const toggleBtn = $('#custom-rows-toggle');
+    if (toggleBtn) {
+      toggleBtn.classList.toggle('active', rowSupported && activeRows.length > 0);
+      toggleBtn.classList.toggle('disabled', !rowSupported);
+      toggleBtn.disabled = !rowSupported;
+      toggleBtn.setAttribute('aria-pressed', String(rowSupported && activeRows.length > 0));
+      toggleBtn.setAttribute('aria-expanded', String(rowSupported && state.customRowsOpen));
+      toggleBtn.textContent = rowSupported && activeRows.length > 0 ? `自选行 · ${activeRows.length} 行 ▾` : '自选行 ▾';
+      if (rowSupported) {
+        toggleBtn.removeAttribute('aria-disabled');
+        toggleBtn.removeAttribute('title');
+      } else {
+        toggleBtn.setAttribute('aria-disabled', 'true');
+        toggleBtn.title = '该范围不支持按行选择';
+      }
+    }
+
+    const panel = $('#custom-rows-panel');
+    if (panel) panel.classList.toggle('hidden', !(rowSupported && state.customRowsOpen));
+
+    $$('#custom-rows-grid .row-chip').forEach((chip) => {
+      const active = activeRows.includes(chip.dataset.row);
+      chip.classList.toggle('active', active);
+      chip.setAttribute('aria-pressed', String(active));
+    });
+
+    const rowCount = activeRows.length;
+    const kanaCount = getCustomRowsKanaCount(state.scope, activeRows);
+    const summaryEl = $('#custom-rows-summary');
+    if (summaryEl) summaryEl.textContent = `已选 ${rowCount} 行 · ${kanaCount} 个假名`;
+
+    const minRows = MIN_ROWS_BY_MODE[state.selectedMode] || 1;
+    const insufficient = rowSupported && rowCount > 0 && rowCount < minRows;
+    const warnEl = $('#custom-rows-warning');
+    if (warnEl) {
+      warnEl.textContent = `该模式至少需要选 ${minRows} 行`;
+      warnEl.classList.toggle('hidden', !insufficient);
+    }
+
+    const startBtn = $('#start-button');
+    if (startBtn) {
+      startBtn.disabled = insufficient;
+      if (insufficient) {
+        startBtn.setAttribute('aria-disabled', 'true');
+        startBtn.title = `该模式至少需要选 ${minRows} 行`;
+      } else {
+        startBtn.removeAttribute('aria-disabled');
+        startBtn.removeAttribute('title');
+      }
+    }
+  }
+
+  function syncTimerSegmented() {
+    const val = $('#timer-toggle')?.checked ? ($('#timer-duration')?.value || '90') : 'off';
+    $$('.timer-seg-btn').forEach((btn) => {
+      const active = btn.dataset.timer === val;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    });
+  }
+
+  function syncSettingsSummary() {
+    const note = $('#settings-summary-note');
+    if (!note) return;
+    if (state.selectedMode === 'mogura') {
+      const speedText = MOLE_SPEED_LABELS[state.moleSpeed] || '中';
+      const scriptText = MOLE_SCRIPT_SUMMARY_LABELS[state.moleScript] || '混合';
+      note.textContent = `速度：${speedText} · 类型：${scriptText}`;
+      return;
+    }
+    const timerVal = $('#timer-toggle')?.checked ? `${$('#timer-duration')?.value || '90'}秒` : '关';
+    const soundVal = state.sound ? '开' : '关';
+    if (state.selectedMode === 'romaji') {
+      note.textContent = `假名类型：${LABELS[state.romajiScript] || '平假名'} · 倒计时：${timerVal} · 音效：${soundVal}`;
+    } else {
+      note.textContent = `倒计时：${timerVal} · 音效：${soundVal}`;
+    }
+  }
+
   function updateModeUI() {
     $$('#mode-grid .mode-card').forEach((button) => {
       const active = button.dataset.mode === state.selectedMode;
@@ -208,10 +425,15 @@
     });
     const isMogura = state.selectedMode === 'mogura';
     const isRomaji = state.selectedMode === 'romaji';
-    $('#scope-row').classList.toggle('hidden', isMogura);
     $('#romaji-script-row').classList.toggle('hidden', !isRomaji);
-    $('#mole-setup').classList.toggle('hidden', !isMogura);
+    $('#mole-speed-row').classList.toggle('hidden', !isMogura);
+    $('#mole-script-opt').classList.toggle('hidden', !isMogura);
+    $('#timer-seg-row').classList.toggle('hidden', isMogura);
+    $('#panel-note-default').classList.toggle('hidden', isMogura);
+    $('#mole-best').classList.toggle('hidden', !isMogura);
     if (isMogura) refreshMoleBest();
+    syncScopeUI();
+    syncSettingsSummary();
   }
 
   function recordKanaAttempt(targetItem, { correct = true, miss = false, confusedLabel = '' } = {}) {
@@ -227,14 +449,34 @@
   }
 
   function setTimerUi() {
-    $('#timer-display').classList.toggle('hidden', !state.useTimer);
-    $('#timer-display').textContent = timeText(Math.max(0, state.secondsLeft));
+    const showHudTimer = state.useTimer && state.mode !== 'mogura';
+    const card = $('#hud-timer-card');
+    if (card) {
+      card.classList.toggle('hidden', !showHudTimer);
+      card.classList.toggle('urgent', showHudTimer && state.secondsLeft <= 10);
+    }
+    const valEl = $('#hud-timer-value');
+    if (valEl) valEl.textContent = String(Math.max(0, state.secondsLeft));
   }
 
   /* ==================== Start Game ==================== */
   function startGame(mode = state.selectedMode, review = null) {
     const info = MODE_INFO[mode];
     if (!info) return;
+
+    const activeRows = getActiveCustomRows();
+    const useRows = ROW_CAPABLE_SCOPES.has(state.scope) && activeRows.length > 0;
+    const minRows = MIN_ROWS_BY_MODE[mode] || 1;
+    if (useRows && activeRows.length < minRows) {
+      toast(`该模式至少需要选 ${minRows} 行`);
+      return;
+    }
+
+    if (mode === 'mogura') {
+      state.moleScope = state.scope;
+      state.moleRows = useRows ? activeRows.slice() : ['all'];
+      state.moleDir = 'mixed';
+    }
 
     clearInterval(state.timerId);
     clearTimeout(state.mismatchTimer);
@@ -279,11 +521,15 @@
       state.secondsLeft = MoleEngine.MOLE_SECONDS;
     }
 
+    const effectiveScope = state.scope;
+    const activeRowLabels = getRowsForScope(state.scope).filter((r) => activeRows.includes(r.id)).map((r) => r.label).join('+');
+    const baseScopeLabel = GROUP_LABELS[state.scope] || '自选范围';
+    const scopeLabel = useRows ? `${baseScopeLabel}（${activeRowLabels}）` : baseScopeLabel;
     const scriptSuffix = mode === 'romaji' ? `（${LABELS[state.romajiScript]}）` : '';
     $('#game-title').textContent = info.title + scriptSuffix;
     $('#game-subtitle').textContent = isMole
       ? (state.molePlay === 'pair' ? '平片互认 · 找出对应的另一种假名' : '读音找字 · 地鼠举着假名，敲对就得分')
-      : `${GROUP_LABELS[state.scope] || '自选范围'} · ${info.subtitle}`;
+      : `${scopeLabel} · ${info.subtitle}`;
 
     $('#round-note').textContent = review
       ? '易错复习'
@@ -311,13 +557,19 @@
     );
 
     if (isMole) {
-      const pool = MoleEngine.getMolePool({
-        rows: state.moleRows,
-        scope: state.moleScope,
-        play: state.molePlay,
-        script: state.moleScript,
-        level: 1
-      });
+      let pool = [];
+      if (useRows && typeof window.getKanaPool === 'function') window.getKanaPool._activeRows = state.moleRows.slice();
+      try {
+        pool = MoleEngine.getMolePool({
+          rows: state.moleRows,
+          scope: state.moleScope,
+          play: state.molePlay,
+          script: state.moleScript,
+          level: 1
+        });
+      } finally {
+        if (typeof window.getKanaPool === 'function') window.getKanaPool._activeRows = null;
+      }
       if (!pool.length) {
         toast('当前范围暂无可用假名，请至少选择一行或切换范围');
         return;
@@ -331,7 +583,13 @@
     }
 
     if (mode === 'cascade') {
-      const session = CascadeEngine.createCascadeSession(state.scope, review?.groupIds || null);
+      let session = null;
+      if (useRows && typeof window.getKanaPool === 'function') window.getKanaPool._activeRows = activeRows.slice();
+      try {
+        session = CascadeEngine.createCascadeSession(effectiveScope, review?.groupIds || null);
+      } finally {
+        if (typeof window.getKanaPool === 'function') window.getKanaPool._activeRows = null;
+      }
       if (!session) {
         toast('当前范围暂无可用假名');
         return;
@@ -340,13 +598,19 @@
       state.groupIds = session.groups.map((item) => item.id);
       state.tiles = PairEngine.buildPairTiles(session.groups, CascadeEngine.CASCADE_KINDS);
     } else {
-      const round = PairEngine.createPairRound({
-        mode,
-        scope: state.scope,
-        romajiScript: state.romajiScript,
-        reviewGroupIds: review?.groupIds || null,
-        maxPairs: 8
-      });
+      let round = null;
+      if (useRows && typeof window.getKanaPool === 'function') window.getKanaPool._activeRows = activeRows.slice();
+      try {
+        round = PairEngine.createPairRound({
+          mode,
+          scope: effectiveScope,
+          romajiScript: state.romajiScript,
+          reviewGroupIds: review?.groupIds || null,
+          maxPairs: 8
+        });
+      } finally {
+        if (typeof window.getKanaPool === 'function') window.getKanaPool._activeRows = null;
+      }
       if (!round.chosen.length) {
         toast('当前范围暂无可用假名');
         return;
@@ -592,13 +856,20 @@
     clearMoleTimers();
     hideAllMoles();
 
-    const pool = MoleEngine.getMolePool({
-      rows: state.moleRows,
-      scope: state.moleScope,
-      play: state.molePlay,
-      script: state.moleScript,
-      level: state.mole.level
-    });
+    const useRows = ROW_CAPABLE_SCOPES.has(state.moleScope) && Array.isArray(state.moleRows) && state.moleRows.length > 0 && !state.moleRows.includes('all');
+    let pool = [];
+    if (useRows && typeof window.getKanaPool === 'function') window.getKanaPool._activeRows = state.moleRows.slice();
+    try {
+      pool = MoleEngine.getMolePool({
+        rows: state.moleRows,
+        scope: state.moleScope,
+        play: state.molePlay,
+        script: state.moleScript,
+        level: state.mole.level
+      });
+    } finally {
+      if (typeof window.getKanaPool === 'function') window.getKanaPool._activeRows = null;
+    }
     if (!pool.length) return;
 
     state.mole.runningId += 1;
@@ -751,6 +1022,7 @@
     $('#final-accuracy').textContent = `${accuracy}%`;
     $('#final-time').textContent = timeText(usedSeconds);
     $('#result-title').textContent = mole.hits >= 30 ? '地鼠猎手！' : mole.hits >= 15 ? '敲得很准！' : '时间到！';
+    syncPlayAgainLabel('mogura');
     $('#review-hint').classList.add('hidden');
 
     const configKey = MoleEngine.buildMoleConfigKey({
@@ -978,7 +1250,6 @@
       $('#mole-time').textContent = String(Math.max(0, state.secondsLeft));
       $('#mole-combo').textContent = `×${Math.max(1, mole.combo)}`;
       $('#mole-level').textContent = String(mole.level);
-      $('#progress-fill').style.height = `${Math.min(100, mole.hitsInLevel / MoleEngine.moleLevelNeed(mole.level) * 100)}%`;
       $('#round-note').textContent = `第 ${mole.level} 关 · ${mole.hits} 次命中`;
       return;
     }
@@ -1006,6 +1277,11 @@
       $('#side-progress-detail').textContent = '完成配对';
     }
     $('#progress-fill').style.height = `${progress}%`;
+  }
+
+  function syncPlayAgainLabel(mode = state.mode) {
+    const label = $('#play-again-button span');
+    if (label) label.textContent = (mode === 'cascade' || mode === 'mogura') ? '下一关' : '再来一局';
   }
 
   function finishGame(reason) {
@@ -1040,6 +1316,7 @@
     $('#final-accuracy').textContent = `${accuracy}%`;
     $('#final-time').textContent = timeText(usedSeconds);
     $('#result-title').textContent = reason === 'time' ? '时间到！' : completed === total ? '挑战完成！' : '这一轮先到这里。';
+    syncPlayAgainLabel(state.mode);
     $('#result-description').textContent = reason === 'time'
       ? '时间结束了，看看本局的练习成果。'
       : completed === total ? '配得漂亮！把这份手感带到下一轮。' : '每一次尝试都在加深记忆，再来一局会更熟悉。';
@@ -1116,42 +1393,61 @@
     updateModeUI();
   }));
 
-  $$('#scope-row .scope-chip').forEach((button) => button.addEventListener('click', () => {
-    state.scope = button.dataset.scope;
-    $$('#scope-row .scope-chip').forEach((chip) => {
-      const active = chip === button;
+  $$('#scope-row .scope-chip[data-scope]').forEach((button) => button.addEventListener('click', () => {
+    const nextScope = button.dataset.scope;
+    if (!VALID_PRESET_SCOPES.has(nextScope)) return;
+    const prevScope = state.scope;
+    state.scope = nextScope;
+    if (!ROW_CAPABLE_SCOPES.has(nextScope)) {
+      state.customRowsOpen = false;
+    } else if (prevScope !== nextScope) {
+      renderCustomRowsGrid();
+    }
+    syncScopeUI();
+    saveSetupPrefs();
+  }));
+
+  $('#custom-rows-toggle').addEventListener('click', () => {
+    if (!ROW_CAPABLE_SCOPES.has(state.scope)) {
+      toast('该范围不支持按行选择');
+      return;
+    }
+    state.customRowsOpen = !state.customRowsOpen;
+    if (state.customRowsOpen) renderCustomRowsGrid();
+    syncScopeUI();
+  });
+
+  $('#rows-select-all').addEventListener('click', () => {
+    if (!ROW_CAPABLE_SCOPES.has(state.scope)) return;
+    state.customRowsByScope[state.scope] = getValidRowIds(state.scope);
+    syncScopeUI();
+    saveSetupPrefs();
+  });
+
+  $('#rows-clear-all').addEventListener('click', () => {
+    if (!ROW_CAPABLE_SCOPES.has(state.scope)) return;
+    state.customRowsByScope[state.scope] = [];
+    syncScopeUI();
+    saveSetupPrefs();
+  });
+
+  function syncRomajiButtons() {
+    $$('.romaji-script-btn').forEach((chip) => {
+      const active = chip.dataset.rscript === state.romajiScript;
       chip.classList.toggle('active', active);
       chip.setAttribute('aria-pressed', String(active));
     });
-  }));
+  }
 
   $$('.romaji-script-btn').forEach((button) => button.addEventListener('click', () => {
     state.romajiScript = button.dataset.rscript;
-    $$('.romaji-script-btn').forEach((chip) => {
-      const active = chip === button;
-      chip.classList.toggle('active', active);
-      chip.setAttribute('aria-pressed', String(active));
-    });
+    syncRomajiButtons();
+    syncScopeUI();
+    syncSettingsSummary();
+    saveSetupPrefs();
   }));
 
   function syncMoleChips() {
-    const isSeion = state.moleScope === 'seion';
-    const isAllRows = state.moleRows.includes('all');
-
-    $$('.mole-scope-chip').forEach((chip) => {
-      const active = chip.dataset.mscope === state.moleScope;
-      chip.classList.toggle('active', active);
-      chip.setAttribute('aria-pressed', String(active));
-    });
-
-    $('#mole-rows-wrap').classList.toggle('hidden', !isSeion);
-    $$('.row-chip').forEach((chip) => {
-      const row = chip.dataset.row;
-      const active = row === 'all' ? isAllRows : !isAllRows && state.moleRows.includes(row);
-      chip.classList.toggle('active', active);
-      chip.setAttribute('aria-pressed', String(active));
-    });
-
     $$('.mole-script').forEach((chip) => {
       const active = chip.dataset.script === state.moleScript;
       chip.classList.toggle('active', active);
@@ -1165,44 +1461,38 @@
         chip.setAttribute('aria-pressed', String(active));
       });
     });
-
-    $('#mole-dir-opt').classList.toggle('hidden', state.moleScript !== 'pair');
   }
-
-  $$('.mole-scope-chip').forEach((button) => button.addEventListener('click', () => {
-    state.moleScope = button.dataset.mscope;
-    if (state.moleScope === 'seion' && !state.moleRows.length) {
-      state.moleRows = ['a', 'ka'];
-    }
-    syncMoleChips();
-  }));
-
-  $$('.row-chip').forEach((button) => button.addEventListener('click', () => {
-    const row = button.dataset.row;
-    if (row === 'all') {
-      state.moleRows = ['all'];
-    } else {
-      const base = state.moleRows.includes('all') ? [] : state.moleRows.slice();
-      const index = base.indexOf(row);
-      if (index >= 0) base.splice(index, 1);
-      else base.push(row);
-      state.moleRows = base;
-    }
-    syncMoleChips();
-  }));
 
   $$('.mole-script').forEach((button) => button.addEventListener('click', () => {
     state.moleScript = button.dataset.script;
     state.molePlay = state.moleScript === 'pair' ? 'pair' : 'sound';
     syncMoleChips();
+    syncScopeUI();
+    syncSettingsSummary();
+    saveSetupPrefs();
   }));
 
   MOLE_OPTION_GROUPS.forEach(([selector, key, prop]) => $$(selector).forEach((button) => button.addEventListener('click', () => {
     state[prop] = button.dataset[key];
     syncMoleChips();
+    syncSettingsSummary();
+    saveSetupPrefs();
   })));
 
-  $('#timer-toggle').addEventListener('change', (event) => $('#timer-select-wrap').classList.toggle('hidden', !event.target.checked));
+  $$('.timer-seg-btn').forEach((button) => button.addEventListener('click', () => {
+    const val = button.dataset.timer;
+    const toggle = $('#timer-toggle');
+    const select = $('#timer-duration');
+    if (val === 'off') {
+      if (toggle) toggle.checked = false;
+    } else {
+      if (toggle) toggle.checked = true;
+      if (select) select.value = val;
+    }
+    syncTimerSegmented();
+    syncSettingsSummary();
+  }));
+
   $('#sound-toggle').addEventListener('change', (event) => setSound(event.target.checked));
   $('#start-button').addEventListener('click', () => startGame());
   $('#header-sound').addEventListener('click', () => setSound(!state.sound));
@@ -1460,7 +1750,11 @@
   })();
 
   setSound(true);
+  loadSetupPrefs();
+  renderCustomRowsGrid();
+  syncRomajiButtons();
   syncMoleChips();
+  syncTimerSegmented();
   refreshMoleBest();
   updateModeUI();
 })();
