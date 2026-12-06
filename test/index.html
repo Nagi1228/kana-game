@@ -27,6 +27,7 @@
 <script src="../fsrs-engine.js?v=2"
         onload="window.__tangogoScriptDiag.fsrsEngine.status='loaded';"
         onerror="window.__tangogoScriptDiag.fsrsEngine.status='error';"></script>
+<script src="../perf-probe.js"></script>
 <script>
   (function () {
     var t = null;
@@ -1152,7 +1153,55 @@
     });
   }
 
+  const Q1_PREFETCH_TTL_MS = 10 * 60 * 1000;
+  let q1Prefetch = null;
+  let isStartingTest = false;
+
+  async function fetchVocabQuestion(band, excludeIds) {
+    return await sbClient.rpc('get_vocab_test_question', {
+      p_band: band,
+      p_exclude_ids: excludeIds,
+      p_require_approved: TEST_CONFIG.REQUIRE_APPROVED,
+      p_kana_only: isKanaMode,
+      p_exclude_cn_guessable: true
+    });
+  }
+
+  function scheduleQ1Prefetch() {
+    try {
+      if (!sbClient || q1Prefetch) return;
+      const run = () => {
+        if (!sbClient || q1Prefetch) return;
+        const entry = {
+          band: TEST_CONFIG.START_BAND,
+          excludeIds: [],
+          promise: null,
+          result: null,
+          resolvedAt: 0
+        };
+        entry.promise = fetchVocabQuestion(entry.band, entry.excludeIds)
+          .then(res => {
+            entry.result = res;
+            entry.resolvedAt = Date.now();
+            return res;
+          })
+          .catch(err => {
+            entry.result = { data: null, error: err };
+            entry.resolvedAt = Date.now();
+            return entry.result;
+          });
+        q1Prefetch = entry;
+      };
+      if (typeof window.requestIdleCallback === 'function') {
+        window.requestIdleCallback(run, { timeout: 1200 });
+      } else {
+        setTimeout(run, 0);
+      }
+    } catch (e) {}
+  }
+
   async function startTest() {
+    if (isStartingTest) return;
     if (!sbClient) {
       const errBox = document.getElementById('introLoadError');
       if (errBox) {
@@ -1163,41 +1212,70 @@
       await reportScriptLoadDiagnostics();
       return;
     }
-    state = {
-      curBand: TEST_CONFIG.START_BAND,
-      streakCorrect: 0,
-      band10Streak: 0,
-      reversals: 0,
-      lastDir: null,
-      reversalBands: [],
-      seenIds: [],
-      answers: [],
-      missedItems: [],
-      currentQuestion: null
-    };
-    isTransitioning = false;
-    switchView('viewQuiz');
-    await loadNextQuestion();
+    isStartingTest = true;
+    try {
+      state = {
+        curBand: TEST_CONFIG.START_BAND,
+        streakCorrect: 0,
+        band10Streak: 0,
+        reversals: 0,
+        lastDir: null,
+        reversalBands: [],
+        seenIds: [],
+        answers: [],
+        missedItems: [],
+        currentQuestion: null
+      };
+      isTransitioning = false;
+
+      let prefetchedPromise = null;
+      if (q1Prefetch) {
+        const entry = q1Prefetch;
+        q1Prefetch = null;
+        const isExpired = entry.resolvedAt > 0 && (Date.now() - entry.resolvedAt > Q1_PREFETCH_TTL_MS);
+        const hasError = entry.result && entry.result.error;
+        if (!isExpired && !hasError) {
+          prefetchedPromise = entry.promise;
+        }
+      }
+
+      switchView('viewQuiz');
+      await loadNextQuestion(prefetchedPromise);
+    } finally {
+      isStartingTest = false;
+    }
   }
 
-  async function loadNextQuestion() {
+  async function loadNextQuestion(pendingPromise = null) {
     const qNum = state.answers.length + 1;
     document.getElementById('qCounterText').textContent = `第 ${qNum} 题（最多 ${TEST_CONFIG.MAX_QUESTIONS} 题）`;
     document.getElementById('qBandHint').textContent = `当前难度档位：Band ${state.curBand}`;
     document.getElementById('qProgressFill').style.width = `${Math.min(100, ((qNum - 1) / TEST_CONFIG.MAX_QUESTIONS) * 100)}%`;
 
     document.getElementById('qKana').textContent = '';
-    document.getElementById('qDisplay').textContent = '抽题中...';
+    document.getElementById('qDisplay').textContent = '';
     document.getElementById('optionsGrid').innerHTML = '';
     document.getElementById('btnIdk').disabled = true;
 
-    const { data, error } = await sbClient.rpc('get_vocab_test_question', {
-      p_band: state.curBand,
-      p_exclude_ids: state.seenIds,
-      p_require_approved: TEST_CONFIG.REQUIRE_APPROVED,
-      p_kana_only: isKanaMode,
-      p_exclude_cn_guessable: true
-    });
+    const loadingHintTimer = setTimeout(() => {
+      document.getElementById('qDisplay').textContent = '抽题中...';
+    }, 300);
+
+    let res;
+    try {
+      if (pendingPromise) {
+        res = await pendingPromise;
+        if (!res || res.error) {
+          res = await fetchVocabQuestion(state.curBand, state.seenIds);
+        }
+      } else {
+        res = await fetchVocabQuestion(state.curBand, state.seenIds);
+      }
+    } finally {
+      clearTimeout(loadingHintTimer);
+    }
+
+    const { data, error } = res || {};
 
     if (error) {
       showToast('抽题失败：' + error.message);
@@ -1232,6 +1310,7 @@
     document.getElementById('btnIdk').disabled = false;
     questionShownAt = performance.now();
     isTransitioning = false;
+    if (qNum === 1 && window.TangogoPerf) window.TangogoPerf.mark('q1_ready');
   }
 
   async function submitAnswer(chosenIndex) {
@@ -1306,8 +1385,6 @@
       state.curBand = Math.max(TEST_CONFIG.MIN_BAND, itemBand - 1);
     }
 
-    await new Promise(r => setTimeout(r, 420));
-
     const band1Answers = state.answers.filter(a => a.band === TEST_CONFIG.MIN_BAND);
     const recentBand1 = band1Answers.slice(-TEST_CONFIG.FLOOR_WINDOW);
     const recentBand1Correct = recentBand1.filter(a => a.is_correct).length;
@@ -1317,16 +1394,22 @@
       recentBand1Correct <= TEST_CONFIG.FLOOR_MAX_CORRECT
     );
 
-    if (state.band10Streak >= TEST_CONFIG.CEILING_STREAK) {
-      await finishTest('ceiling');
-    } else if (hitFloor) {
-      await finishTest('floor');
-    } else if (state.answers.length >= TEST_CONFIG.MAX_QUESTIONS) {
-      await finishTest('max_questions');
-    } else if (state.reversals >= TEST_CONFIG.MAX_REVERSALS) {
-      await finishTest('max_reversals');
+    let finishReason = null;
+    if (state.band10Streak >= TEST_CONFIG.CEILING_STREAK) finishReason = 'ceiling';
+    else if (hitFloor) finishReason = 'floor';
+    else if (state.answers.length >= TEST_CONFIG.MAX_QUESTIONS) finishReason = 'max_questions';
+    else if (state.reversals >= TEST_CONFIG.MAX_REVERSALS) finishReason = 'max_reversals';
+
+    const nextQuestionPromise = (!finishReason && sbClient)
+      ? fetchVocabQuestion(state.curBand, [...state.seenIds]).catch(err => ({ data: null, error: err }))
+      : null;
+
+    await new Promise(r => setTimeout(r, 420));
+
+    if (finishReason) {
+      await finishTest(finishReason);
     } else {
-      await loadNextQuestion();
+      await loadNextQuestion(nextQuestionPromise);
     }
   }
 
@@ -1540,7 +1623,10 @@
     }[s]));
   }
 
-  document.addEventListener('DOMContentLoaded', initAuth);
+  document.addEventListener('DOMContentLoaded', () => {
+    initAuth();
+    scheduleQ1Prefetch();
+  });
 </script>
 </body>
 </html>
