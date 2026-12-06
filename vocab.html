@@ -406,9 +406,9 @@ select.deck-pick:focus { border-color: var(--accent); }
         children: [
           { id: 'jlpt_n5', name: 'N5', lessons: makeLessons('jlpt_n5', 25) },
           { id: 'jlpt_n4', name: 'N4', lessons: makeLessons('jlpt_n4', 25) },
-          { id: 'jlpt_n3', name: 'N3', lessons: makeLessons('jlpt_n3', 60) },
-          { id: 'jlpt_n2', name: 'N2', lessons: makeLessons('jlpt_n2', 65) },
-          { id: 'jlpt_n1', name: 'N1', lessons: makeLessons('jlpt_n1', 120) }
+          { id: 'jlpt_n3', name: 'N3', lessons: makeLessons('jlpt_n3', 54) }, /* 重新分课后需更新 */
+          { id: 'jlpt_n2', name: 'N2', lessons: makeLessons('jlpt_n2', 64) }, /* 重新分课后需更新 */
+          { id: 'jlpt_n1', name: 'N1', lessons: makeLessons('jlpt_n1', 103) } /* 重新分课后需更新 */
         ]
       }
     ];
@@ -468,18 +468,23 @@ select.deck-pick:focus { border-color: var(--accent); }
         try {
           let from = 0;
           const pageSize = 1000;
+          const seenWordIds = new Set();
           while (true) {
             const { data, error } = await sbClient
               .from('words')
-              .select('lesson_id')
+              .select('id, lesson_id')
               .eq('book_id', bId)
               .eq('grade_id', gId)
               .order('id', { ascending: true })
               .range(from, from + pageSize - 1);
 
             if (error || !data || data.length === 0) break;
-            totalGradeWords += data.length;
             data.forEach(row => {
+              if (row.id != null) {
+                if (seenWordIds.has(row.id)) return;
+                seenWordIds.add(row.id);
+              }
+              totalGradeWords += 1;
               lessonCountsMap[row.lesson_id] = (lessonCountsMap[row.lesson_id] || 0) + 1;
             });
             if (data.length < pageSize) break;
@@ -510,7 +515,7 @@ select.deck-pick:focus { border-color: var(--accent); }
         lSel.innerHTML += `<option value="${l.id}">${l.name} (${c}词)</option>`;
       });
 
-      if (prevLessonVal && grade.lessons.some(l => l.id === prevLessonVal)) {
+      if (prevLessonVal && effectiveLessons.some(l => l.id === prevLessonVal)) {
         lSel.value = prevLessonVal;
       }
 
@@ -537,7 +542,7 @@ select.deck-pick:focus { border-color: var(--accent); }
         .eq('grade_id', gId)
         .eq('lesson_id', lId)
         .order('sort_order', { ascending: true })
-        .order('created_at', { ascending: true });
+        .order('id', { ascending: true });
 
       if (error) {
         tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:20px; color:#ef4444;">读取失败: ${error.message}</td></tr>`;
@@ -911,19 +916,27 @@ select.deck-pick:focus { border-color: var(--accent); }
 
       // 分页拉取全部 words 记录（突破 Supabase 单次 1000 条限制）
       let allRows = [];
+      const seenAuditIds = new Set();
       let from = 0;
       const pageSize = 1000;
       while (true) {
         const { data, error } = await sbClient
           .from('words')
           .select('id, book_id, grade_id, lesson_id, kanji, kana, pitch, meaning')
+          .order('id', { ascending: true })
           .range(from, from + pageSize - 1);
         if (error) {
           summaryEl.textContent = '扫描失败：' + error.message;
           return;
         }
         if (!data || data.length === 0) break;
-        allRows = allRows.concat(data);
+        data.forEach(row => {
+          if (row.id != null) {
+            if (seenAuditIds.has(row.id)) return;
+            seenAuditIds.add(row.id);
+          }
+          allRows.push(row);
+        });
         if (data.length < pageSize) break;
         from += pageSize;
       }

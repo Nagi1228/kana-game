@@ -335,6 +335,7 @@ body {
 
     const urlParams = new URLSearchParams(window.location.search);
     const isMistakeDrill = urlParams.get('mode') === 'mistakes';
+    const hasExplicitLessonParams = urlParams.has('book') || urlParams.has('grade') || urlParams.has('lesson');
     const { b: currentBook, g: currentGrade, l: currentLesson } = normalizeParams(
       urlParams.get('book'),
       urlParams.get('grade'),
@@ -434,16 +435,68 @@ body {
             .eq('grade_id', currentGrade)
             .eq('lesson_id', currentLesson)
             .order('sort_order', { ascending: true })
-            .order('created_at', { ascending: true });
+            .order('id', { ascending: true });
 
-          if (!error && data && data.length > 0) {
-            return data;
+          if (!error && Array.isArray(data)) {
+            if (data.length > 0) return data;
+            if (hasExplicitLessonParams) {
+              try { localStorage.removeItem(`tangogo_lesson_counts_v1:${currentBook}:${currentGrade}`); } catch (e) {}
+              return [];
+            }
           }
         } catch (e) {
           console.warn('读取云端失败:', e);
         }
       }
       return DEFAULT_FALLBACK_WORDS;
+    }
+
+    function getNextLessonCandidate() {
+      if (currentLesson.includes('_intro')) {
+        const num = parseInt(currentLesson.split('_intro')[1], 10);
+        if (!Number.isNaN(num)) return `${currentLesson.split('_intro')[0]}_intro${num + 1}`;
+      } else if (currentLesson.includes('_l')) {
+        const parts = currentLesson.split('_l');
+        const num = parseInt(parts[1], 10);
+        if (!Number.isNaN(num)) return `${parts[0]}_l${num + 1}`;
+      }
+      return '';
+    }
+
+    let hasNextLessonPromise = null;
+    function checkNextLessonExists() {
+      if (hasNextLessonPromise) return hasNextLessonPromise;
+      const nextLesson = getNextLessonCandidate();
+      if (!nextLesson || nextLesson === currentLesson || !sbClient || isMistakeDrill) {
+        hasNextLessonPromise = Promise.resolve('none');
+        return hasNextLessonPromise;
+      }
+      hasNextLessonPromise = sbClient
+        .from('words')
+        .select('id', { count: 'exact', head: true })
+        .eq('book_id', currentBook)
+        .eq('grade_id', currentGrade)
+        .eq('lesson_id', nextLesson)
+        .then(({ count, error }) => {
+          if (error) return 'error';
+          return Number(count || 0) > 0 ? 'exists' : 'none';
+        })
+        .catch(() => 'error');
+      return hasNextLessonPromise;
+    }
+
+    function showInvalidLessonOverlay() {
+      const overlay = document.getElementById('overlay');
+      document.getElementById('ov-emoji').innerText = '📚';
+      document.getElementById('ov-title').innerText = '这一课不存在或已调整，请回到首页重新选择';
+      document.getElementById('ov-body').innerText = '课程结构可能已更新，请返回首页选择最新的单元与课次。';
+      const statsEl = document.getElementById('ov-stats');
+      statsEl.innerHTML = '';
+      statsEl.hidden = true;
+      const actEl = document.getElementById('ov-actions');
+      actEl.innerHTML = '';
+      actEl.appendChild(createBtn('回首页', 'btn-primary', () => location.href = 'index.html'));
+      overlay.hidden = false;
     }
 
     function shuffle(arr) {
@@ -683,21 +736,29 @@ body {
         actEl.innerHTML = '';
 
         if (!isMistakeDrill) {
-          actEl.appendChild(createBtn('下一课', 'btn-primary', () => {
-            showToast('正在前往下一课...');
-            let nextLesson = currentLesson;
-            if (currentLesson.includes('_intro')) {
-              const num = parseInt(currentLesson.split('_intro')[1], 10);
-              nextLesson = `${currentLesson.split('_intro')[0]}_intro${num + 1}`;
-            } else if (currentLesson.includes('_l')) {
-              const parts = currentLesson.split('_l');
-              const num = parseInt(parts[1], 10);
-              nextLesson = `${parts[0]}_l${num + 1}`;
+          const nextBtn = createBtn('检查中…', 'btn-secondary', () => {});
+          nextBtn.disabled = true;
+          nextBtn.style.opacity = '0.6';
+          nextBtn.style.cursor = 'default';
+          actEl.appendChild(nextBtn);
+          checkNextLessonExists().then(status => {
+            if (status === 'exists' || status === 'error') {
+              const nextLesson = getNextLessonCandidate();
+              nextBtn.textContent = '下一课';
+              nextBtn.className = 'action-btn cn-text btn-primary';
+              nextBtn.disabled = false;
+              nextBtn.style.opacity = '';
+              nextBtn.style.cursor = '';
+              nextBtn.onclick = () => {
+                showToast('正在前往下一课...');
+                setTimeout(() => {
+                  location.href = `puzzle.html?book=${encodeURIComponent(currentBook)}&grade=${encodeURIComponent(currentGrade)}&lesson=${encodeURIComponent(nextLesson)}`;
+                }, 500);
+              };
+            } else {
+              nextBtn.textContent = '已是最后一课';
             }
-            setTimeout(() => {
-              location.href = `puzzle.html?book=${encodeURIComponent(currentBook)}&grade=${encodeURIComponent(currentGrade)}&lesson=${encodeURIComponent(nextLesson)}`;
-            }, 500);
-          }));
+          });
         }
         actEl.appendChild(createBtn('再来1遍', 'btn-secondary', () => {
           overlay.hidden = true;
@@ -794,8 +855,13 @@ body {
       await initAuth();
       lessonStartTime = Date.now();
       FULL_LESSON_WORDS = await fetchCurrentLessonWords();
+      if (!FULL_LESSON_WORDS || FULL_LESSON_WORDS.length === 0) {
+        showInvalidLessonOverlay();
+        return;
+      }
       totalGroups = Math.max(1, Math.ceil(FULL_LESSON_WORDS.length / GROUP_SIZE));
       startGroup(0);
+      setTimeout(() => checkNextLessonExists(), 0);
     });
   </script>
 </body>

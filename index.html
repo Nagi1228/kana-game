@@ -425,6 +425,13 @@
   .quick-pill.active { background: var(--tg-pill-active-bg); color: var(--tg-pill-active-ink); border-color: var(--tg-pill-active-bg); }
 
   .fields { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .fields.has-unit { grid-template-columns: repeat(4, 1fr); }
+  .lesson-update-hint {
+    display: none; margin-top: 6px; font-size: 12px; color: var(--accent);
+    font-weight: 500; transition: opacity .35s;
+  }
+  .lesson-update-hint.show { display: block; opacity: 1; }
+  .lesson-update-hint.fade-out { opacity: 0; }
   .field label { display: block; margin-bottom: 8px; font-size: 12px; color: var(--tg-panel-sub); font-weight: 600; letter-spacing: .04em; }
   .select-wrap { position: relative; }
   .select-wrap select {
@@ -715,6 +722,7 @@
     .panel-head { flex-direction: column; align-items: stretch; gap: 12px; }
     .quick-pills { flex-wrap: wrap; gap: 8px; }
     .fields { grid-template-columns: 1fr 1fr; gap: 12px; }
+    .fields.has-unit { grid-template-columns: 1fr; }
     .fields .field:first-child { grid-column: 1 / -1; }
     .stat-col b { font-size: 22px; }
     .stat-col + .stat-col { padding-left: 12px; }
@@ -851,12 +859,20 @@
             <svg class="icon" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
           </div>
         </div>
+        <div class="field" id="unitField" style="display:none;">
+          <label for="unitSelect">单元</label>
+          <div class="select-wrap">
+            <select id="unitSelect" onchange="onUnitChange()"></select>
+            <svg class="icon" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
+          </div>
+        </div>
         <div class="field">
           <label for="lessonSelect">章节 / 课时 <span class="lesson-loading-hint" id="lessonLoadingHint" aria-live="polite">课次加载中…</span></label>
           <div class="select-wrap">
             <select id="lessonSelect" onchange="onLessonSelectChange()"></select>
             <svg class="icon" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
           </div>
+          <div class="lesson-update-hint" id="lessonUpdateHint" aria-live="polite"></div>
         </div>
       </div>
 
@@ -1086,6 +1102,8 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
+  const LESSON_STRUCTURE_VERSION = 'v1';
+  const UNIT_GRADES = new Set(['jlpt_n3', 'jlpt_n2', 'jlpt_n1']);
   const sbClient = TangogoFSRS.getSbClient();
 
   let currentUser = null;
@@ -1162,9 +1180,9 @@
       children: [
         { id: 'jlpt_n5', name: 'N5', lessons: makeLessons('jlpt_n5', 25) },
         { id: 'jlpt_n4', name: 'N4', lessons: makeLessons('jlpt_n4', 23) },
-        { id: 'jlpt_n3', name: 'N3', lessons: makeLessons('jlpt_n3', 54) },
-        { id: 'jlpt_n2', name: 'N2', lessons: makeLessons('jlpt_n2', 64) },
-        { id: 'jlpt_n1', name: 'N1', lessons: makeLessons('jlpt_n1', 103) }
+        { id: 'jlpt_n3', name: 'N3', lessons: makeLessons('jlpt_n3', 54) }, /* 重新分课后需更新 */
+        { id: 'jlpt_n2', name: 'N2', lessons: makeLessons('jlpt_n2', 64) }, /* 重新分课后需更新 */
+        { id: 'jlpt_n1', name: 'N1', lessons: makeLessons('jlpt_n1', 103) } /* 重新分课后需更新 */
       ]
     }
   ];
@@ -1290,15 +1308,47 @@
 
   let gradeReqSeq = 0;
   let isLessonsLoading = false;
+  let currentUnitGroups = [];
+  let currentCountsMap = {};
+  let lessonHintTimer = null;
 
   function setLessonsLoading(loading) {
     isLessonsLoading = loading;
     document.body.classList.toggle('lessons-loading', loading);
+    const uSel = document.getElementById('unitSelect');
+    const lSel = document.getElementById('lessonSelect');
+    if (uSel) uSel.disabled = loading;
+    if (lSel) lSel.disabled = loading;
+  }
+
+  function clearLessonUpdateHint() {
+    clearTimeout(lessonHintTimer);
+    const el = document.getElementById('lessonUpdateHint');
+    if (el) {
+      el.textContent = '';
+      el.classList.remove('show', 'fade-out');
+    }
+  }
+
+  function showLessonUpdateHint(msg) {
+    clearTimeout(lessonHintTimer);
+    const el = document.getElementById('lessonUpdateHint');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.remove('fade-out');
+    el.classList.add('show');
+    lessonHintTimer = setTimeout(() => {
+      el.classList.add('fade-out');
+      lessonHintTimer = setTimeout(() => {
+        el.classList.remove('show', 'fade-out');
+        el.textContent = '';
+      }, 360);
+    }, 4500);
   }
 
   function getLessonCountsCache(bId, gId) {
     try {
-      const raw = localStorage.getItem(`tangogo_lesson_counts_v1:${bId}:${gId}`);
+      const raw = localStorage.getItem(`tangogo_lesson_counts_${LESSON_STRUCTURE_VERSION}:${bId}:${gId}`);
       if (!raw) return null;
       const parsed = JSON.parse(raw);
       if (!parsed || typeof parsed !== 'object' || !parsed.counts || typeof parsed.counts !== 'object') return null;
@@ -1310,11 +1360,62 @@
 
   function setLessonCountsCache(bId, gId, countsMap) {
     try {
-      localStorage.setItem(`tangogo_lesson_counts_v1:${bId}:${gId}`, JSON.stringify({
+      localStorage.setItem(`tangogo_lesson_counts_${LESSON_STRUCTURE_VERSION}:${bId}:${gId}`, JSON.stringify({
         t: Date.now(),
         counts: countsMap
       }));
     } catch (e) {}
+  }
+
+  function parseLessonNum(lessonId) {
+    const m = String(lessonId || '').match(/_l(\d+)$/);
+    return m ? parseInt(m[1], 10) : Number.MAX_SAFE_INTEGER;
+  }
+
+  function getEffectiveLessons(bId, grade, countsMap) {
+    if (bId === 'jlpt') {
+      const keys = Object.keys(countsMap || {})
+        .filter(lid => Number(countsMap[lid] || 0) > 0)
+        .sort((a, b) => parseLessonNum(a) - parseLessonNum(b));
+      if (keys.length > 0) {
+        return keys.map(lid => {
+          const num = parseLessonNum(lid);
+          return {
+            id: lid,
+            name: num !== Number.MAX_SAFE_INTEGER ? `第 ${num} 课` : lid,
+            num
+          };
+        });
+      }
+    }
+    return grade.lessons.map(l => ({ ...l, num: parseLessonNum(l.id) }));
+  }
+
+  function renderUnitLessonOptions(unitIdx, selectLessonId = '') {
+    const lSel = document.getElementById('lessonSelect');
+    const group = currentUnitGroups[unitIdx];
+    if (!group) {
+      lSel.innerHTML = '';
+      onLessonSelectChange();
+      return;
+    }
+    let optionsHtml = '';
+    group.lessons.forEach(l => {
+      const count = Number(currentCountsMap[l.id] || 0);
+      optionsHtml += `<option value="${l.id}" data-count="${count}">${l.name} (${count}词)</option>`;
+    });
+    lSel.innerHTML = optionsHtml;
+    if (selectLessonId && group.lessons.some(l => l.id === selectLessonId)) {
+      lSel.value = selectLessonId;
+    }
+    onLessonSelectChange();
+  }
+
+  function onUnitChange() {
+    clearLessonUpdateHint();
+    const uSel = document.getElementById('unitSelect');
+    const unitIdx = parseInt(uSel.value, 10) || 0;
+    renderUnitLessonOptions(unitIdx);
   }
 
   async function fetchLessonCountsPaginated(bId, gId, reqSeq) {
@@ -1348,27 +1449,83 @@
 
   function renderLessonOptions(bId, grade, countsMap, { isInitial = false, preserveValue = '' } = {}) {
     const lSel = document.getElementById('lessonSelect');
-    let optionsHtml = '';
-    grade.lessons.forEach(l => {
-      const count = Number(countsMap[l.id] || 0);
-      if (bId === 'jlpt' && count === 0) return;
-      optionsHtml += `<option value="${l.id}" data-count="${count}">${l.name} (${count}词)</option>`;
-    });
-
-    const totalGradeWords = Object.values(countsMap).reduce((sum, n) => sum + Number(n || 0), 0);
-    lSel.innerHTML = optionsHtml;
+    const uSel = document.getElementById('unitSelect');
+    const unitField = document.getElementById('unitField');
+    const fieldsGrid = document.querySelector('.fields');
+    const effectiveLessons = getEffectiveLessons(bId, grade, countsMap);
+    const hasCountData = Object.keys(countsMap || {}).some(k => Number(countsMap[k] || 0) > 0);
+    const totalGradeWords = Object.values(countsMap || {}).reduce((sum, n) => sum + Number(n || 0), 0);
     tweenNumber(document.getElementById('statTotal'), totalGradeWords);
 
-    if (preserveValue && Array.from(lSel.options).some(o => o.value === preserveValue)) {
-      lSel.value = preserveValue;
+    currentCountsMap = countsMap || {};
+
+    let targetLessonId = '';
+    let shouldShowOutOfRangeHint = false;
+    if (preserveValue) {
+      if (effectiveLessons.some(l => l.id === preserveValue)) {
+        targetLessonId = preserveValue;
+      } else if (hasCountData) {
+        shouldShowOutOfRangeHint = true;
+      }
     } else if (isInitial) {
       const savedLesson = localStorage.getItem('tangogo_pref_lesson');
-      if (savedLesson && Array.from(lSel.options).some(o => o.value === savedLesson)) {
-        lSel.value = savedLesson;
+      if (savedLesson) {
+        if (effectiveLessons.some(l => l.id === savedLesson)) {
+          targetLessonId = savedLesson;
+        } else if (hasCountData && savedLesson.startsWith(grade.id + '_l')) {
+          shouldShowOutOfRangeHint = true;
+        }
       }
     }
 
-    onLessonSelectChange();
+    if (UNIT_GRADES.has(grade.id) && effectiveLessons.length > 0) {
+      currentUnitGroups = [];
+      for (let i = 0; i < effectiveLessons.length; i += 10) {
+        const chunk = effectiveLessons.slice(i, i + 10);
+        const firstNum = chunk[0].num !== Number.MAX_SAFE_INTEGER ? chunk[0].num : (i + 1);
+        const lastNum = chunk[chunk.length - 1].num !== Number.MAX_SAFE_INTEGER ? chunk[chunk.length - 1].num : (i + chunk.length);
+        const rangeLabel = firstNum === lastNum ? `第 ${firstNum} 课` : `第 ${firstNum}–${lastNum} 课`;
+        currentUnitGroups.push({
+          index: currentUnitGroups.length,
+          label: `单元 ${currentUnitGroups.length + 1} · ${rangeLabel}`,
+          lessons: chunk
+        });
+      }
+      uSel.innerHTML = currentUnitGroups.map(g => `<option value="${g.index}">${g.label}</option>`).join('');
+      unitField.style.display = '';
+      if (fieldsGrid) fieldsGrid.classList.add('has-unit');
+
+      let targetUnitIdx = 0;
+      if (targetLessonId) {
+        const foundIdx = currentUnitGroups.findIndex(g => g.lessons.some(l => l.id === targetLessonId));
+        if (foundIdx >= 0) targetUnitIdx = foundIdx;
+      }
+      uSel.value = String(targetUnitIdx);
+      renderUnitLessonOptions(targetUnitIdx, targetLessonId);
+    } else {
+      currentUnitGroups = [];
+      uSel.innerHTML = '';
+      unitField.style.display = 'none';
+      if (fieldsGrid) fieldsGrid.classList.remove('has-unit');
+
+      let optionsHtml = '';
+      effectiveLessons.forEach(l => {
+        const count = Number(currentCountsMap[l.id] || 0);
+        if (bId === 'jlpt' && hasCountData && count === 0) return;
+        optionsHtml += `<option value="${l.id}" data-count="${count}">${l.name} (${count}词)</option>`;
+      });
+      lSel.innerHTML = optionsHtml;
+      if (targetLessonId && Array.from(lSel.options).some(o => o.value === targetLessonId)) {
+        lSel.value = targetLessonId;
+      }
+      onLessonSelectChange(false);
+    }
+
+    if (shouldShowOutOfRangeHint) {
+      showLessonUpdateHint('课程已更新，已回到第 1 课');
+    } else if (!isInitial && !preserveValue) {
+      clearLessonUpdateHint();
+    }
   }
 
   async function onGradeChange(isInitial = false) {
@@ -1444,7 +1601,8 @@
     }
   }
 
-  function onLessonSelectChange() {
+  function onLessonSelectChange(clearHint = true) {
+    if (clearHint) clearLessonUpdateHint();
     const lSel = document.getElementById('lessonSelect');
     const lId = lSel.value;
     localStorage.setItem('tangogo_pref_lesson', lId);

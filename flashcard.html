@@ -481,6 +481,7 @@
   const currentGrade = urlParams.get('grade') || localStorage.getItem('tangogo_pref_grade') || 'pep_jr_7';
   const currentLesson = urlParams.get('lesson') || localStorage.getItem('tangogo_pref_lesson') || 'pep_jr_7_intro1';
   const isGlobalScope = urlParams.get('scope') === 'all';
+  const hasExplicitLessonParams = urlParams.has('book') || urlParams.has('grade') || urlParams.has('lesson');
 
   const BOOK_NAMES = {
     'std_beg': '新版标准日本语初级',
@@ -573,12 +574,43 @@
     const cardsMap = TangogoFSRS.getLocalCardsMap();
     const todayStats = getTodayReviewedStats();
 
-    // 1. 到期卡片：due <= 当前时间，按 due 升序排列（仅 scope=all 时混入全局到期卡，否则仅混入当前课到期卡）
+    // 1. 若为单课模式，先拉取当前课词条以校验课次有效性并获取词 ID 集合
+    let lessonWords = null;
+    let lessonWordIds = null;
+    if (!isGlobalScope && sbClient) {
+      try {
+        const { data, error } = await sbClient
+          .from('words')
+          .select('id, book_id, grade_id, lesson_id, kanji, kana, pitch, pos, meaning')
+          .eq('book_id', currentBook)
+          .eq('grade_id', currentGrade)
+          .eq('lesson_id', currentLesson)
+          .order('sort_order', { ascending: true })
+          .order('id', { ascending: true });
+
+        if (!error && Array.isArray(data)) {
+          lessonWords = data;
+          if (lessonWords.length === 0 && hasExplicitLessonParams) {
+            try {
+              localStorage.removeItem(`tangogo_lesson_counts_v1:${currentBook}:${currentGrade}`);
+            } catch (e) {}
+            showInvalidLessonScreen();
+            return;
+          }
+          lessonWordIds = new Set(lessonWords.map(w => TangogoFSRS.resolveWordId(w)));
+        }
+      } catch (e) {
+        console.warn('获取当前课词条失败:', e);
+      }
+    }
+
+    // 2. 到期卡片：due <= 当前时间，按 due 升序排列（scope=all 时混入全局到期卡，单课模式按当前课词 ID 集合过滤）
     const allCards = Object.values(cardsMap);
     const allDueCards = allCards
       .filter(c => {
         if (!c.due || new Date(c.due).getTime() > nowMs) return false;
         if (isGlobalScope) return true;
+        if (lessonWordIds) return lessonWordIds.has(c.word_id);
         return c.book_id === currentBook && c.grade_id === currentGrade && c.lesson_id === currentLesson;
       })
       .sort((a, b) => new Date(a.due).getTime() - new Date(b.due).getTime());
@@ -590,53 +622,38 @@
       _queueType: (c.state === 1 || c.state === 3) ? 'learn' : 'due'
     }));
 
-    // 2. 新卡：从当前选中的词库（教材/册/课）中取尚未有 card_state 的词
+    // 3. 新卡：从当前选中的词库（教材/册/课）中取尚未有 card_state 的词
     const remainingNewQuota = Math.max(0, settings.daily_new_limit - todayStats.newDoneCount);
     let newQueue = [];
 
-    if (remainingNewQuota > 0 && sbClient) {
-      try {
-        const { data: lessonWords, error } = await sbClient
-          .from('words')
-          .select('id, book_id, grade_id, lesson_id, kanji, kana, pitch, pos, meaning')
-          .eq('book_id', currentBook)
-          .eq('grade_id', currentGrade)
-          .eq('lesson_id', currentLesson)
-          .order('sort_order', { ascending: true })
-          .order('created_at', { ascending: true });
-
-        if (!error && lessonWords) {
-          for (const w of lessonWords) {
-            if (newQueue.length >= remainingNewQuota) break;
-            const wid = TangogoFSRS.resolveWordId(w);
-            if (!cardsMap[wid]) {
-              newQueue.push({
-                word_id: wid,
-                due: now.toISOString(),
-                stability: 0,
-                difficulty: 0,
-                elapsed_days: 0,
-                scheduled_days: 0,
-                reps: 0,
-                lapses: 0,
-                state: 0,
-                last_review: null,
-                manual_mistake: false,
-                kanji: w.kanji || '',
-                kana: w.kana || '',
-                pitch: w.pitch || '',
-                pos: w.pos || '',
-                meaning: w.meaning || '',
-                book_id: w.book_id || currentBook,
-                grade_id: w.grade_id || currentGrade,
-                lesson_id: w.lesson_id || currentLesson,
-                _queueType: 'new'
-              });
-            }
-          }
+    if (remainingNewQuota > 0 && Array.isArray(lessonWords)) {
+      for (const w of lessonWords) {
+        if (newQueue.length >= remainingNewQuota) break;
+        const wid = TangogoFSRS.resolveWordId(w);
+        if (!cardsMap[wid]) {
+          newQueue.push({
+            word_id: wid,
+            due: now.toISOString(),
+            stability: 0,
+            difficulty: 0,
+            elapsed_days: 0,
+            scheduled_days: 0,
+            reps: 0,
+            lapses: 0,
+            state: 0,
+            last_review: null,
+            manual_mistake: false,
+            kanji: w.kanji || '',
+            kana: w.kana || '',
+            pitch: w.pitch || '',
+            pos: w.pos || '',
+            meaning: w.meaning || '',
+            book_id: w.book_id || currentBook,
+            grade_id: w.grade_id || currentGrade,
+            lesson_id: w.lesson_id || currentLesson,
+            _queueType: 'new'
+          });
         }
-      } catch (e) {
-        console.warn('获取当前课新卡失败:', e);
       }
     }
 
@@ -644,6 +661,26 @@
     reviewQueue = [...dueQueue, ...newQueue];
     updateTopCounters();
     renderCurrentCard();
+  }
+
+  function showInvalidLessonScreen() {
+    document.getElementById('loadingBox').hidden = true;
+    document.getElementById('flashcard').hidden = true;
+    document.getElementById('dockBar').hidden = true;
+    const doneCard = document.getElementById('doneCard');
+    doneCard.hidden = false;
+    const emojiEl = doneCard.querySelector('.done-emoji');
+    const titleEl = doneCard.querySelector('.done-title');
+    const descEl = document.getElementById('doneSummaryText');
+    const statsEl = doneCard.querySelector('.done-stats');
+    const actionsEl = doneCard.querySelector('.done-actions');
+    if (emojiEl) emojiEl.textContent = '📚';
+    if (titleEl) titleEl.textContent = '这一课不存在或已调整，请回到首页重新选择';
+    if (descEl) descEl.textContent = '课程结构可能已更新，请返回首页选择最新的单元与课次。';
+    if (statsEl) statsEl.style.display = 'none';
+    if (actionsEl) {
+      actionsEl.innerHTML = `<button class="btn-primary" onclick="location.href='index.html'">回首页</button>`;
+    }
   }
 
   function updateTopCounters() {
