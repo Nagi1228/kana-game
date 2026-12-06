@@ -6,6 +6,8 @@
 <title>拼词模式 · Tangogo</title>
 <link rel="icon" type="image/png" sizes="512x512" href="./favicon.png?v=3">
 <link rel="apple-touch-icon" href="./favicon.png?v=3">
+<link rel="dns-prefetch" href="https://zbfjbtzvnhmfzyvooact.supabase.co">
+<link rel="preconnect" href="https://zbfjbtzvnhmfzyvooact.supabase.co" crossorigin>
 <script src="/vendor/supabase-js.umd.js?v=2.119.2"></script>
 <script>
   if (!window.supabase) {
@@ -13,6 +15,8 @@
   }
 </script>
 <script src="./fsrs-engine.js?v=2"></script>
+<script src="./lesson-cache.js"></script>
+<script src="./perf-probe.js"></script>
 <style>
 :root {
   --bg: #f0f7ff;
@@ -305,10 +309,15 @@ body {
     const sbClient = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
     let currentUser = null;
 
+    const LESSON_STRUCTURE_VERSION = 'v2';
     async function initAuth() {
       if (!sbClient) return;
-      const { data: { session } } = await sbClient.auth.getSession();
-      if (session) currentUser = session.user;
+      try {
+        const { data: { session } } = await sbClient.auth.getSession();
+        if (session) currentUser = session.user;
+      } catch (e) {
+        console.warn('登录态检查异常:', e);
+      }
     }
 
     async function recordMistake(word) {
@@ -428,6 +437,33 @@ body {
 
       if (sbClient && !isMistakeDrill) {
         try {
+          if (window.TangogoLessonCache) {
+            const cached = window.TangogoLessonCache.getCached(currentBook, currentGrade, currentLesson, LESSON_STRUCTURE_VERSION);
+            if (cached) {
+              if (window.TangogoPerf) window.TangogoPerf.setMeta('wordCacheHit', '是');
+              window.TangogoLessonCache.fetchLessonWords(sbClient, currentBook, currentGrade, currentLesson, {
+                version: LESSON_STRUCTURE_VERSION,
+                clearIfEmpty: hasExplicitLessonParams
+              }).catch(() => {});
+              return cached;
+            }
+            if (window.TangogoPerf) window.TangogoPerf.setMeta('wordCacheHit', '否');
+            const { data, error } = await window.TangogoLessonCache.fetchLessonWords(sbClient, currentBook, currentGrade, currentLesson, {
+              version: LESSON_STRUCTURE_VERSION,
+              clearIfEmpty: hasExplicitLessonParams
+            });
+            if (!error && Array.isArray(data)) {
+              if (data.length > 0) return data;
+              if (hasExplicitLessonParams) {
+                try { localStorage.removeItem(`tangogo_lesson_counts_${LESSON_STRUCTURE_VERSION}:${currentBook}:${currentGrade}`); } catch (e) {}
+                return [];
+              }
+            }
+          }
+        } catch (e) {
+          console.warn('课内缓存异常，回退直接查询:', e);
+        }
+        try {
           const { data, error } = await sbClient
             .from('words')
             .select('id,kanji,kana,pitch,pos,meaning')
@@ -440,7 +476,9 @@ body {
           if (!error && Array.isArray(data)) {
             if (data.length > 0) return data;
             if (hasExplicitLessonParams) {
-              try { localStorage.removeItem(`tangogo_lesson_counts_v1:${currentBook}:${currentGrade}`); } catch (e) {}
+              try {
+                localStorage.removeItem(`tangogo_lesson_counts_${LESSON_STRUCTURE_VERSION}:${currentBook}:${currentGrade}`);
+              } catch (e) {}
               return [];
             }
           }
@@ -868,18 +906,56 @@ body {
       }, 350);
     }
 
-    window.addEventListener('DOMContentLoaded', async () => {
-      document.getElementById('deckSubtitle').innerText = `拼词模式 · ${currentDeckLabel}`;
-      await initAuth();
-      lessonStartTime = Date.now();
-      FULL_LESSON_WORDS = await fetchCurrentLessonWords();
-      if (!FULL_LESSON_WORDS || FULL_LESSON_WORDS.length === 0) {
-        showInvalidLessonOverlay();
-        return;
+    let slowTimer6s = null;
+    let slowTimer15s = null;
+    function clearSlowTimers() {
+      clearTimeout(slowTimer6s);
+      clearTimeout(slowTimer15s);
+      const box = document.getElementById('p44SlowLoadOverlay');
+      if (box) box.remove();
+    }
+    function startSlowTimers(onRetry) {
+      clearSlowTimers();
+      slowTimer6s = setTimeout(() => {
+        const ov = document.getElementById('overlay');
+        if (ov && !ov.hidden) return;
+        const box = document.createElement('div');
+        box.id = 'p44SlowLoadOverlay';
+        box.className = 'overlay';
+        box.innerHTML = `<div class="overlay-card"><div class="overlay-title cn-text" style="font-size:1.15rem;">词库加载中…</div><div class="overlay-body cn-text" id="p44SlowMsg">网络较慢，仍在加载…</div><div class="overlay-actions" id="p44SlowAct"></div></div>`;
+        document.body.appendChild(box);
+      }, 6000);
+      slowTimer15s = setTimeout(() => {
+        const act = document.getElementById('p44SlowAct');
+        if (!act) return;
+        act.innerHTML = '';
+        act.appendChild(createBtn('重试', 'btn-primary', () => onRetry()));
+      }, 15000);
+    }
+
+    async function initAndStart() {
+      startSlowTimers(initAndStart);
+      try {
+        lessonStartTime = Date.now();
+        const [, words] = await Promise.all([initAuth(), fetchCurrentLessonWords()]);
+        clearSlowTimers();
+        FULL_LESSON_WORDS = words;
+        if (!FULL_LESSON_WORDS || FULL_LESSON_WORDS.length === 0) {
+          showInvalidLessonOverlay();
+          return;
+        }
+        totalGroups = Math.max(1, Math.ceil(FULL_LESSON_WORDS.length / GROUP_SIZE));
+        startGroup(0);
+        if (window.TangogoPerf) window.TangogoPerf.mark('words_ready');
+        setTimeout(() => checkNextLessonExists(), 0);
+      } catch (e) {
+        clearSlowTimers();
       }
-      totalGroups = Math.max(1, Math.ceil(FULL_LESSON_WORDS.length / GROUP_SIZE));
-      startGroup(0);
-      setTimeout(() => checkNextLessonExists(), 0);
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('deckSubtitle').innerText = `拼词模式 · ${currentDeckLabel}`;
+      initAndStart();
     });
   </script>
 </body>

@@ -7,6 +7,8 @@
 <link rel="icon" type="image/png" sizes="512x512" href="./favicon.png?v=3">
 <link rel="apple-touch-icon" href="./favicon.png?v=3">
 <meta name="color-scheme" content="light dark">
+<link rel="dns-prefetch" href="https://zbfjbtzvnhmfzyvooact.supabase.co">
+<link rel="preconnect" href="https://zbfjbtzvnhmfzyvooact.supabase.co" crossorigin>
 <script src="/vendor/supabase-js.umd.js?v=2.119.2"></script>
 <script>
   if (!window.supabase) {
@@ -14,6 +16,9 @@
   }
 </script>
 <script src="./fsrs-engine.js?v=2"></script>
+<script src="./lesson-cache.js"></script>
+<script src="./lesson-counts-snapshot.js"></script>
+<script src="./perf-probe.js"></script>
 <script>
   (function () {
     var t = null;
@@ -1099,7 +1104,7 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
-  const LESSON_STRUCTURE_VERSION = 'v1';
+  const LESSON_STRUCTURE_VERSION = 'v2';
   const UNIT_SIZE_BY_GRADE = {
     jlpt_n3: 10, jlpt_n2: 10, jlpt_n1: 10,
     jlpt_n5: 5, jlpt_n4: 5,
@@ -1190,9 +1195,9 @@
       children: [
         { id: 'jlpt_n5', name: 'N5', lessons: makeLessons('jlpt_n5', 25) },
         { id: 'jlpt_n4', name: 'N4', lessons: makeLessons('jlpt_n4', 23) },
-        { id: 'jlpt_n3', name: 'N3', lessons: makeLessons('jlpt_n3', 54) }, /* 重新分课后需更新 */
-        { id: 'jlpt_n2', name: 'N2', lessons: makeLessons('jlpt_n2', 64) }, /* 重新分课后需更新 */
-        { id: 'jlpt_n1', name: 'N1', lessons: makeLessons('jlpt_n1', 103) } /* 重新分课后需更新 */
+        { id: 'jlpt_n3', name: 'N3', lessons: makeLessons('jlpt_n3', 30) },
+        { id: 'jlpt_n2', name: 'N2', lessons: makeLessons('jlpt_n2', 36) },
+        { id: 'jlpt_n1', name: 'N1', lessons: makeLessons('jlpt_n1', 60) }
       ]
     }
   ];
@@ -1594,7 +1599,20 @@
     return countsMap;
   }
 
-  function renderLessonOptions(bId, grade, countsMap, { isInitial = false, preserveValue = '' } = {}) {
+  function getSnapshotGradeCounts(bId, realGradeId) {
+    try {
+      const snap = window.TANGOGO_LESSON_COUNTS_SNAPSHOT;
+      if (!snap || snap.structureVersion !== LESSON_STRUCTURE_VERSION || !snap.counts || typeof snap.counts !== 'object') {
+        return null;
+      }
+      const entry = snap.counts[`${bId}|${realGradeId}`];
+      return (entry && typeof entry === 'object') ? entry : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function renderLessonOptions(bId, grade, countsMap, { isInitial = false, preserveValue = '', suppressUpdateHint = false } = {}) {
     const lSel = document.getElementById('lessonSelect');
     const uSel = document.getElementById('unitSelect');
     const hasCountData = Object.keys(countsMap || {}).some(k => Number(countsMap[k] || 0) > 0);
@@ -1639,6 +1657,7 @@
       }
       uSel.value = String(targetUnitIdx);
       renderUnitLessonOptions(targetUnitIdx, targetLessonId);
+      if (window.TangogoPerf) window.TangogoPerf.mark('words_ready');
     } else {
       currentUnitGroups = [];
       uSel.innerHTML = '';
@@ -1646,7 +1665,7 @@
       onLessonSelectChange(false);
     }
 
-    if (shouldShowOutOfRangeHint) {
+    if (shouldShowOutOfRangeHint && !suppressUpdateHint) {
       showLessonUpdateHint('课程已更新，已回到第 1 课');
     } else if (!isInitial && !preserveValue) {
       clearLessonUpdateHint();
@@ -1704,8 +1723,11 @@
     const realGrades = getRealGradesForGrade(grade);
     const cachedPerGrade = {};
     const mergedCached = {};
+    const mergedSnapshot = {};
     let hasAllCached = true;
     let hasAnyCached = false;
+    let hasAllSnapshot = true;
+    let hasAnySnapshot = false;
 
     realGrades.forEach(rg => {
       const c = getLessonCountsCache(bId, rg.id);
@@ -1715,22 +1737,33 @@
         hasAnyCached = true;
       } else {
         hasAllCached = false;
+        const s = getSnapshotGradeCounts(bId, rg.id);
+        if (s) {
+          Object.assign(mergedSnapshot, s);
+          hasAnySnapshot = true;
+        } else {
+          hasAllSnapshot = false;
+        }
       }
     });
 
-    if (hasAnyCached) {
-      renderLessonOptions(bId, grade, mergedCached, { isInitial });
+    const initialBootstrapMap = hasAnyCached ? { ...mergedSnapshot, ...mergedCached } : mergedSnapshot;
+    const hasBootstrap = hasAnyCached || hasAnySnapshot;
+
+    if (hasBootstrap) {
+      if (window.TangogoPerf) window.TangogoPerf.setMeta('lessonSnapshotUsed', (!hasAnyCached && hasAnySnapshot) ? '是' : '否');
+      renderLessonOptions(bId, grade, initialBootstrapMap, { isInitial });
     }
-    if (hasAllCached) {
+    if (hasAllCached || (hasAllSnapshot && hasBootstrap)) {
       setLessonsLoading(false);
-      console.debug(`[Tangogo] lesson counts cache hit (${bId}/${gId}): ${(performance.now() - t0).toFixed(1)} ms`);
+      console.debug(`[Tangogo] lesson counts ${hasAnyCached ? 'cache' : 'snapshot'} hit (${bId}/${gId}): ${(performance.now() - t0).toFixed(1)} ms`);
     } else {
       setLessonsLoading(true);
     }
 
     try {
       if (!sbClient) {
-        if (!hasAnyCached) renderLessonOptions(bId, grade, {}, { isInitial });
+        if (!hasBootstrap) renderLessonOptions(bId, grade, {}, { isInitial });
         return;
       }
 
@@ -1749,18 +1782,49 @@
           anyFreshSuccess = true;
         } else if (cachedPerGrade[rg.id]) {
           Object.assign(mergedFresh, cachedPerGrade[rg.id]);
+        } else {
+          const snapFallback = getSnapshotGradeCounts(bId, rg.id);
+          if (snapFallback) Object.assign(mergedFresh, snapFallback);
         }
       });
 
       if (anyFreshSuccess) {
-        const preserveValue = hasAnyCached ? lSel.value : '';
-        renderLessonOptions(bId, grade, mergedFresh, { isInitial: !hasAnyCached && isInitial, preserveValue });
+        const usedSnapshotOnly = !hasAnyCached && hasAnySnapshot;
+        const preserveValue = hasBootstrap ? lSel.value : '';
+        const sameAsBootstrap = hasBootstrap &&
+          Object.keys(initialBootstrapMap).length === Object.keys(mergedFresh).length &&
+          Object.keys(mergedFresh).every(k => Number(initialBootstrapMap[k] || 0) === Number(mergedFresh[k] || 0));
+        if (!sameAsBootstrap) {
+          renderLessonOptions(bId, grade, mergedFresh, {
+            isInitial: !hasBootstrap && isInitial,
+            preserveValue,
+            suppressUpdateHint: usedSnapshotOnly
+          });
+        }
       }
     } finally {
       if (reqSeq === gradeReqSeq) {
         setLessonsLoading(false);
       }
     }
+  }
+
+  let lessonPrefetchTimer = null;
+  function scheduleSelectedLessonPrefetch() {
+    clearTimeout(lessonPrefetchTimer);
+    lessonPrefetchTimer = setTimeout(() => {
+      try {
+        if (!window.TangogoLessonCache || !sbClient) return;
+        const sel = resolveSelection();
+        if (!sel.book || !sel.grade || !sel.lesson) return;
+        const run = () => window.TangogoLessonCache.prefetch(sbClient, sel.book, sel.grade, sel.lesson, LESSON_STRUCTURE_VERSION);
+        if (typeof window.requestIdleCallback === 'function') {
+          window.requestIdleCallback(run, { timeout: 1500 });
+        } else {
+          setTimeout(run, 0);
+        }
+      } catch (e) {}
+    }, 400);
   }
 
   function onLessonSelectChange(clearHint = true) {
@@ -1773,6 +1837,7 @@
     const opt = lSel.options[lSel.selectedIndex];
     const count = opt ? parseInt(opt.getAttribute('data-count') || '0', 10) : 0;
     tweenNumber(document.getElementById('statLesson'), count);
+    scheduleSelectedLessonPrefetch();
   }
 
   /* 打开闪卡复习页 */

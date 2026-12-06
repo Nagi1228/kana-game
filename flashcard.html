@@ -7,6 +7,8 @@
 <link rel="icon" type="image/png" sizes="512x512" href="./favicon.png?v=3">
 <link rel="apple-touch-icon" href="./favicon.png?v=3">
 <meta name="color-scheme" content="light dark">
+<link rel="dns-prefetch" href="https://zbfjbtzvnhmfzyvooact.supabase.co">
+<link rel="preconnect" href="https://zbfjbtzvnhmfzyvooact.supabase.co" crossorigin>
 <script src="/vendor/supabase-js.umd.js?v=2.119.2"></script>
 <script>
   if (!window.supabase) {
@@ -14,6 +16,8 @@
   }
 </script>
 <script src="./fsrs-engine.js?v=2"></script>
+<script src="./lesson-cache.js"></script>
+<script src="./perf-probe.js"></script>
 <script src="./pitch-accent.js"></script>
 <script>
   (function () {
@@ -476,6 +480,7 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
+  const LESSON_STRUCTURE_VERSION = 'v2';
   const urlParams = new URLSearchParams(window.location.search);
   const currentBook = urlParams.get('book') || localStorage.getItem('tangogo_pref_book') || 'pep_jr';
   const currentGrade = urlParams.get('grade') || localStorage.getItem('tangogo_pref_grade') || 'pep_jr_7';
@@ -559,7 +564,41 @@
   /**
    * 从当前选中的词库拉取候选词，并构建 FSRS 复习队列
    */
-  async function buildReviewQueue() {
+  async function fetchCurrentLessonWordsWithCache() {
+    if (isGlobalScope || !sbClient) return null;
+    try {
+      if (window.TangogoLessonCache) {
+        const cached = window.TangogoLessonCache.getCached(currentBook, currentGrade, currentLesson, LESSON_STRUCTURE_VERSION);
+        if (cached) {
+          if (window.TangogoPerf) window.TangogoPerf.setMeta('wordCacheHit', '是');
+          window.TangogoLessonCache.fetchLessonWords(sbClient, currentBook, currentGrade, currentLesson, {
+            version: LESSON_STRUCTURE_VERSION,
+            clearIfEmpty: hasExplicitLessonParams
+          }).catch(() => {});
+          return cached;
+        }
+        if (window.TangogoPerf) window.TangogoPerf.setMeta('wordCacheHit', '否');
+        const { data, error } = await window.TangogoLessonCache.fetchLessonWords(sbClient, currentBook, currentGrade, currentLesson, {
+          version: LESSON_STRUCTURE_VERSION,
+          clearIfEmpty: hasExplicitLessonParams
+        });
+        if (!error && Array.isArray(data)) return data;
+      }
+    } catch (e) {
+      console.warn('课内缓存读取异常，回退直接查询:', e);
+    }
+    const { data, error } = await sbClient
+      .from('words')
+      .select('id, book_id, grade_id, lesson_id, kanji, kana, pitch, pos, meaning')
+      .eq('book_id', currentBook)
+      .eq('grade_id', currentGrade)
+      .eq('lesson_id', currentLesson)
+      .order('sort_order', { ascending: true })
+      .order('id', { ascending: true });
+    return (!error && Array.isArray(data)) ? data : null;
+  }
+
+  async function buildReviewQueue(preloadedWords = undefined) {
     const loadingBox = document.getElementById('loadingBox');
     if (loadingBox) {
       loadingBox.textContent = '词库加载中…';
@@ -579,20 +618,12 @@
     let lessonWordIds = null;
     if (!isGlobalScope && sbClient) {
       try {
-        const { data, error } = await sbClient
-          .from('words')
-          .select('id, book_id, grade_id, lesson_id, kanji, kana, pitch, pos, meaning')
-          .eq('book_id', currentBook)
-          .eq('grade_id', currentGrade)
-          .eq('lesson_id', currentLesson)
-          .order('sort_order', { ascending: true })
-          .order('id', { ascending: true });
-
-        if (!error && Array.isArray(data)) {
+        const data = (preloadedWords !== undefined) ? preloadedWords : await fetchCurrentLessonWordsWithCache();
+        if (Array.isArray(data)) {
           lessonWords = data;
           if (lessonWords.length === 0 && hasExplicitLessonParams) {
             try {
-              localStorage.removeItem(`tangogo_lesson_counts_v1:${currentBook}:${currentGrade}`);
+              localStorage.removeItem(`tangogo_lesson_counts_${LESSON_STRUCTURE_VERSION}:${currentBook}:${currentGrade}`);
             } catch (e) {}
             showInvalidLessonScreen();
             return;
@@ -1023,23 +1054,77 @@
     }
   });
 
-  window.addEventListener('DOMContentLoaded', async () => {
+  let slowLoadTimer6s = null;
+  let slowLoadTimer15s = null;
+
+  function clearSlowLoadTimers() {
+    clearTimeout(slowLoadTimer6s);
+    clearTimeout(slowLoadTimer15s);
+    slowLoadTimer6s = null;
+    slowLoadTimer15s = null;
+  }
+
+  async function initFlashcardLoad() {
+    clearSlowLoadTimers();
+    const loadingBox = document.getElementById('loadingBox');
+    loadingBox.hidden = false;
+    loadingBox.innerHTML = '正在同步学习状态并构建今日复习队列...';
+
+    let finished = false;
+    slowLoadTimer6s = setTimeout(() => {
+      if (finished) return;
+      const slowEl = document.createElement('div');
+      slowEl.style.marginTop = '10px';
+      slowEl.style.fontSize = '13px';
+      slowEl.style.color = 'var(--muted)';
+      slowEl.textContent = '网络较慢，仍在加载…';
+      loadingBox.appendChild(slowEl);
+    }, 6000);
+
+    slowLoadTimer15s = setTimeout(() => {
+      if (finished) return;
+      const btn = document.createElement('button');
+      btn.className = 'btn-secondary';
+      btn.style.marginTop = '12px';
+      btn.textContent = '重试';
+      btn.onclick = () => initFlashcardLoad();
+      loadingBox.appendChild(btn);
+    }, 15000);
+
+    try {
+      const authAndSyncTask = (async () => {
+        if (sbClient) {
+          try {
+            const { data: { session } } = await sbClient.auth.getSession();
+            if (session) currentUser = session.user;
+          } catch (e) {}
+        }
+        await TangogoFSRS.syncWithCloud(currentUser);
+      })();
+
+      const fsrsTask = TangogoFSRS.loadTsFsrs().then(lib => { fsrsLib = lib; });
+      const wordsTask = (!isGlobalScope && sbClient)
+        ? fetchCurrentLessonWordsWithCache().catch(() => null)
+        : Promise.resolve(null);
+
+      const [, , preloadedWords] = await Promise.all([authAndSyncTask, fsrsTask, wordsTask]);
+      await buildReviewQueue(preloadedWords);
+      if (window.TangogoPerf) window.TangogoPerf.mark('words_ready');
+      finished = true;
+      clearSlowLoadTimers();
+    } catch (err) {
+      finished = true;
+      clearSlowLoadTimers();
+      loadingBox.textContent = '加载失败：' + err.message;
+    }
+  }
+
+  window.addEventListener('DOMContentLoaded', () => {
     const deckTitle = getDeckTitle();
     document.getElementById('deckLabel').textContent = deckTitle;
     document.title = `${deckTitle} · Tangogo`;
     sbClient = TangogoFSRS.getSbClient();
-    if (sbClient) {
-      const { data: { session } } = await sbClient.auth.getSession();
-      if (session) currentUser = session.user;
-    }
-
-    try {
-      fsrsLib = await TangogoFSRS.loadTsFsrs();
-      await TangogoFSRS.syncWithCloud(currentUser);
-      await buildReviewQueue();
-    } catch (err) {
-      document.getElementById('loadingBox').textContent = '加载失败：' + err.message;
-    }
+    initFlashcardLoad();
   });
 </script>
 </body>
