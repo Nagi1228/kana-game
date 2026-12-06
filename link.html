@@ -299,7 +299,7 @@ body {
       const gradeMap = {
         'std_beg_1': '初级上册', 'std_beg_2': '初级下册',
         'pep_jr_7': '七年级', 'pep_jr_8': '八年级', 'pep_jr_9': '九年级',
-        'pep_sr_b1': '必修一', 'pep_sr_b2': '必修二', 'pep_sr_b3': '必修三',
+        'pep_sr_b1': '必修', 'pep_sr_b2': '必修', 'pep_sr_b3': '必修',
         'jlpt_n5': 'N5', 'jlpt_n4': 'N4', 'jlpt_n3': 'N3', 'jlpt_n2': 'N2', 'jlpt_n1': 'N1'
       };
       let lessonName = '';
@@ -402,6 +402,11 @@ body {
       return '';
     }
 
+    const CROSS_GRADE_NEXT = {
+      pep_sr_b1: 'pep_sr_b2',
+      pep_sr_b2: 'pep_sr_b3'
+    };
+    let resolvedNextTarget = null;
     let hasNextLessonPromise = null;
     function checkNextLessonExists() {
       if (hasNextLessonPromise) return hasNextLessonPromise;
@@ -410,15 +415,28 @@ body {
         hasNextLessonPromise = Promise.resolve('none');
         return hasNextLessonPromise;
       }
+      resolvedNextTarget = { grade: currentGrade, lesson: nextLesson };
       hasNextLessonPromise = sbClient
         .from('words')
         .select('id', { count: 'exact', head: true })
         .eq('book_id', currentBook)
         .eq('grade_id', currentGrade)
         .eq('lesson_id', nextLesson)
-        .then(({ count, error }) => {
+        .then(async ({ count, error }) => {
           if (error) return 'error';
-          return Number(count || 0) > 0 ? 'exists' : 'none';
+          if (Number(count || 0) > 0) return 'exists';
+          const nextGrade = CROSS_GRADE_NEXT[currentGrade];
+          if (!nextGrade) return 'none';
+          const nextGradeFirst = `${nextGrade}_l1`;
+          resolvedNextTarget = { grade: nextGrade, lesson: nextGradeFirst };
+          const res2 = await sbClient
+            .from('words')
+            .select('id', { count: 'exact', head: true })
+            .eq('book_id', currentBook)
+            .eq('grade_id', nextGrade)
+            .eq('lesson_id', nextGradeFirst);
+          if (res2.error) return 'error';
+          return Number(res2.count || 0) > 0 ? 'exists' : 'none';
         })
         .catch(() => 'error');
       return hasNextLessonPromise;
@@ -598,7 +616,7 @@ body {
           actEl.appendChild(nextBtn);
           checkNextLessonExists().then(status => {
             if (status === 'exists' || status === 'error') {
-              const nextLesson = getNextLessonCandidate();
+              const target = resolvedNextTarget || { grade: currentGrade, lesson: getNextLessonCandidate() };
               nextBtn.textContent = '下一课';
               nextBtn.className = 'action-btn cn-text btn-primary';
               nextBtn.disabled = false;
@@ -607,7 +625,7 @@ body {
               nextBtn.onclick = () => {
                 showToast('正在前往下一课...');
                 setTimeout(() => {
-                  location.href = `link.html?book=${encodeURIComponent(currentBook)}&grade=${encodeURIComponent(currentGrade)}&lesson=${encodeURIComponent(nextLesson)}`;
+                  location.href = `link.html?book=${encodeURIComponent(currentBook)}&grade=${encodeURIComponent(target.grade)}&lesson=${encodeURIComponent(target.lesson)}`;
                 }, 500);
               };
             } else {

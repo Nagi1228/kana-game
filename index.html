@@ -424,8 +424,7 @@
   .quick-pill:hover { border-color: var(--tg-pill-active-bg); }
   .quick-pill.active { background: var(--tg-pill-active-bg); color: var(--tg-pill-active-ink); border-color: var(--tg-pill-active-bg); }
 
-  .fields { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
-  .fields.has-unit { grid-template-columns: repeat(4, 1fr); }
+  .fields { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
   .lesson-update-hint {
     display: none; margin-top: 6px; font-size: 12px; color: var(--accent);
     font-weight: 500; transition: opacity .35s;
@@ -721,9 +720,7 @@
     .panel { padding: 20px 18px; margin-top: 18px; border-radius: 20px; }
     .panel-head { flex-direction: column; align-items: stretch; gap: 12px; }
     .quick-pills { flex-wrap: wrap; gap: 8px; }
-    .fields { grid-template-columns: 1fr 1fr; gap: 12px; }
-    .fields.has-unit { grid-template-columns: 1fr; }
-    .fields .field:first-child { grid-column: 1 / -1; }
+    .fields { grid-template-columns: 1fr; gap: 12px; }
     .stat-col b { font-size: 22px; }
     .stat-col + .stat-col { padding-left: 12px; }
     .modes-grid { grid-template-columns: repeat(2, 1fr); gap: 12px; }
@@ -859,7 +856,7 @@
             <svg class="icon" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
           </div>
         </div>
-        <div class="field" id="unitField" style="display:none;">
+        <div class="field" id="unitField">
           <label for="unitSelect">单元</label>
           <div class="select-wrap">
             <select id="unitSelect" onchange="onUnitChange()"></select>
@@ -1103,7 +1100,13 @@
 
 <script>
   const LESSON_STRUCTURE_VERSION = 'v1';
-  const UNIT_GRADES = new Set(['jlpt_n3', 'jlpt_n2', 'jlpt_n1']);
+  const UNIT_SIZE_BY_GRADE = {
+    jlpt_n3: 10, jlpt_n2: 10, jlpt_n1: 10,
+    jlpt_n5: 5, jlpt_n4: 5,
+    pep_jr_7: 3, pep_jr_8: 3, pep_jr_9: 3,
+    std_beg_1: 4, std_beg_2: 4
+  };
+  const DEFAULT_UNIT_SIZE = 5;
   const sbClient = TangogoFSRS.getSbClient();
 
   let currentUser = null;
@@ -1170,9 +1173,16 @@
     {
       id: 'pep_sr', name: '人教版高中日语',
       children: [
-        { id: 'pep_sr_b1', name: '必修一', lessons: makeLessons('pep_sr_b1', 4) },
-        { id: 'pep_sr_b2', name: '必修二', lessons: makeLessons('pep_sr_b2', 4, 5) },
-        { id: 'pep_sr_b3', name: '必修三', lessons: makeLessons('pep_sr_b3', 4, 9) }
+        {
+          id: 'pep_sr_req',
+          name: '必修',
+          isVirtual: true,
+          parts: [
+            { id: 'pep_sr_b1', name: '必修一', lessons: makeLessons('pep_sr_b1', 4) },
+            { id: 'pep_sr_b2', name: '必修二', lessons: makeLessons('pep_sr_b2', 4, 5) },
+            { id: 'pep_sr_b3', name: '必修三', lessons: makeLessons('pep_sr_b3', 4, 9) }
+          ]
+        }
       ]
     },
     {
@@ -1210,6 +1220,37 @@
     }
   }
 
+  function findGradeByRealId(book, realOrUiGradeId) {
+    if (!book || !Array.isArray(book.children)) return { uiGrade: null, part: null };
+    for (const g of book.children) {
+      if (g.id === realOrUiGradeId) return { uiGrade: g, part: null };
+      if (g.isVirtual && Array.isArray(g.parts)) {
+        const part = g.parts.find(p => p.id === realOrUiGradeId);
+        if (part) return { uiGrade: g, part };
+      }
+    }
+    return { uiGrade: null, part: null };
+  }
+
+  function getRealGradesForGrade(uiGrade) {
+    if (!uiGrade) return [];
+    return (uiGrade.isVirtual && Array.isArray(uiGrade.parts)) ? uiGrade.parts : [uiGrade];
+  }
+
+  function resolveSelection() {
+    const book = document.getElementById('bookSelect')?.value || '';
+    const uiGrade = document.getElementById('gradeSelect')?.value || '';
+    const uSel = document.getElementById('unitSelect');
+    const lSel = document.getElementById('lessonSelect');
+    const lesson = lSel?.value || '';
+    const opt = lSel && lSel.selectedIndex >= 0 ? lSel.options[lSel.selectedIndex] : null;
+    const optRealGrade = opt ? opt.getAttribute('data-real-grade') : '';
+    const unitIdx = uSel ? (parseInt(uSel.value, 10) || 0) : 0;
+    const unitGroup = currentUnitGroups[unitIdx];
+    const realGrade = optRealGrade || (unitGroup && unitGroup.realGradeId) || uiGrade;
+    return { book, grade: realGrade, lesson, uiGrade };
+  }
+
   function updateLastLearnedHint() {
     const el = document.getElementById('lastLearnedHint');
     if (!el) return;
@@ -1218,10 +1259,11 @@
       const gId = localStorage.getItem('tangogo_pref_grade');
       const lId = localStorage.getItem('tangogo_pref_lesson');
       const book = CURRICULUM.find(b => b.id === bId);
-      const grade = book ? book.children.find(g => g.id === gId) : null;
-      const lesson = grade ? grade.lessons.find(l => l.id === lId) : null;
-      if (book && grade && lesson) {
-        el.textContent = `上次学到：${book.name} · ${grade.name} · ${lesson.name}`;
+      const { uiGrade, part } = findGradeByRealId(book, gId);
+      const targetGrade = part || uiGrade;
+      const lesson = targetGrade ? targetGrade.lessons.find(l => l.id === lId) : null;
+      if (book && uiGrade && lesson) {
+        el.textContent = `上次学到：${book.name} · ${uiGrade.name} · ${lesson.name}`;
         el.hidden = false;
       } else {
         el.hidden = true;
@@ -1299,8 +1341,9 @@
 
     if (isInitial) {
       const savedGrade = localStorage.getItem('tangogo_pref_grade');
-      if (savedGrade && book && book.children.some(g => g.id === savedGrade)) {
-        gSel.value = savedGrade;
+      const { uiGrade } = findGradeByRealId(book, savedGrade);
+      if (uiGrade) {
+        gSel.value = uiGrade.id;
       }
     }
     onGradeChange(isInitial);
@@ -1372,6 +1415,57 @@
     return m ? parseInt(m[1], 10) : Number.MAX_SAFE_INTEGER;
   }
 
+  function parseDisplayLessonNum(lesson) {
+    const m = String((lesson && lesson.name) || '').match(/第\s*(\d+)\s*课/);
+    if (m) return parseInt(m[1], 10);
+    return parseLessonNum(lesson && lesson.id);
+  }
+
+  function extractExplicitUnitName(lesson) {
+    const name = String((lesson && lesson.name) || '').trim();
+    const m = name.match(/^(入门单元|Starter\s*Unit|Unit\s*\d+|第\s*\d+\s*单元)(?:\s|$)/i);
+    return m ? m[1] : '';
+  }
+
+  function buildUnitGroups(grade, effectiveLessons) {
+    const unitSize = UNIT_SIZE_BY_GRADE[grade.id] || DEFAULT_UNIT_SIZE;
+    const groups = [];
+    let numberedUnitIdx = 0;
+    let i = 0;
+    while (i < effectiveLessons.length) {
+      const explicitUnit = extractExplicitUnitName(effectiveLessons[i]);
+      if (explicitUnit) {
+        const chunk = [];
+        while (i < effectiveLessons.length && extractExplicitUnitName(effectiveLessons[i]) === explicitUnit) {
+          chunk.push(effectiveLessons[i]);
+          i++;
+        }
+        groups.push({ index: groups.length, label: explicitUnit, lessons: chunk });
+      } else {
+        const chunk = [];
+        while (i < effectiveLessons.length && !extractExplicitUnitName(effectiveLessons[i]) && chunk.length < unitSize) {
+          chunk.push(effectiveLessons[i]);
+          i++;
+        }
+        numberedUnitIdx += 1;
+        const firstNum = parseDisplayLessonNum(chunk[0]);
+        const lastNum = parseDisplayLessonNum(chunk[chunk.length - 1]);
+        let rangeLabel = '';
+        if (firstNum !== Number.MAX_SAFE_INTEGER && lastNum !== Number.MAX_SAFE_INTEGER) {
+          rangeLabel = firstNum === lastNum ? `第 ${firstNum} 课` : `第 ${firstNum}–${lastNum} 课`;
+        } else {
+          rangeLabel = chunk.length === 1 ? chunk[0].name : `${chunk[0].name}–${chunk[chunk.length - 1].name}`;
+        }
+        groups.push({
+          index: groups.length,
+          label: `单元 ${numberedUnitIdx} · ${rangeLabel}`,
+          lessons: chunk
+        });
+      }
+    }
+    return groups;
+  }
+
   function getEffectiveLessons(bId, grade, countsMap) {
     if (bId === 'jlpt') {
       const keys = Object.keys(countsMap || {})
@@ -1391,6 +1485,58 @@
     return grade.lessons.map(l => ({ ...l, num: parseLessonNum(l.id) }));
   }
 
+  function buildVirtualGradeUnitGroups(grade, countsMap) {
+    const parts = Array.isArray(grade.parts) ? grade.parts : [];
+    const groups = [];
+    let continuousNo = 0;
+    const hasAnyCounts = Object.keys(countsMap || {}).some(k => Number(countsMap[k] || 0) > 0);
+
+    parts.forEach((part, partIdx) => {
+      const partKeys = Object.keys(countsMap || {})
+        .filter(lid => lid.startsWith(part.id + '_') && Number(countsMap[lid] || 0) > 0)
+        .sort((a, b) => parseLessonNum(a) - parseLessonNum(b));
+
+      let rawLessons = [];
+      if (partKeys.length > 0) {
+        rawLessons = partKeys.map(lid => ({ id: lid }));
+      } else if (!hasAnyCounts && Array.isArray(part.lessons)) {
+        rawLessons = part.lessons;
+      }
+
+      if (rawLessons.length === 0) return;
+
+      const startNo = continuousNo + 1;
+      const partLessons = rawLessons.map(item => {
+        continuousNo += 1;
+        return {
+          id: item.id,
+          name: `第 ${continuousNo} 课`,
+          num: continuousNo,
+          realGradeId: part.id
+        };
+      });
+      const endNo = continuousNo;
+
+      // 校验动态顺延课号与离线配置偏移是否一致
+      if (Array.isArray(part.lessons) && part.lessons.length > 0) {
+        const expectedStart = parseDisplayLessonNum(part.lessons[0]);
+        if (expectedStart !== Number.MAX_SAFE_INTEGER && expectedStart !== startNo) {
+          console.warn(`[Tangogo] 虚拟等级 ${grade.id} 分册 ${part.id} 动态起始课号(${startNo})与配置(${expectedStart})不一致`);
+        }
+      }
+
+      const rangeLabel = startNo === endNo ? `第 ${startNo} 课` : `第 ${startNo}–${endNo} 课`;
+      groups.push({
+        index: groups.length,
+        label: `单元 ${partIdx + 1} · ${rangeLabel}`,
+        lessons: partLessons,
+        realGradeId: part.id
+      });
+    });
+
+    return groups;
+  }
+
   function renderUnitLessonOptions(unitIdx, selectLessonId = '') {
     const lSel = document.getElementById('lessonSelect');
     const group = currentUnitGroups[unitIdx];
@@ -1402,7 +1548,8 @@
     let optionsHtml = '';
     group.lessons.forEach(l => {
       const count = Number(currentCountsMap[l.id] || 0);
-      optionsHtml += `<option value="${l.id}" data-count="${count}">${l.name} (${count}词)</option>`;
+      const rgAttr = l.realGradeId ? ` data-real-grade="${l.realGradeId}"` : '';
+      optionsHtml += `<option value="${l.id}" data-count="${count}"${rgAttr}>${l.name} (${count}词)</option>`;
     });
     lSel.innerHTML = optionsHtml;
     if (selectLessonId && group.lessons.some(l => l.id === selectLessonId)) {
@@ -1450,14 +1597,17 @@
   function renderLessonOptions(bId, grade, countsMap, { isInitial = false, preserveValue = '' } = {}) {
     const lSel = document.getElementById('lessonSelect');
     const uSel = document.getElementById('unitSelect');
-    const unitField = document.getElementById('unitField');
-    const fieldsGrid = document.querySelector('.fields');
-    const effectiveLessons = getEffectiveLessons(bId, grade, countsMap);
     const hasCountData = Object.keys(countsMap || {}).some(k => Number(countsMap[k] || 0) > 0);
     const totalGradeWords = Object.values(countsMap || {}).reduce((sum, n) => sum + Number(n || 0), 0);
     tweenNumber(document.getElementById('statTotal'), totalGradeWords);
 
     currentCountsMap = countsMap || {};
+
+    const unitGroups = grade.isVirtual
+      ? buildVirtualGradeUnitGroups(grade, currentCountsMap)
+      : buildUnitGroups(grade, getEffectiveLessons(bId, grade, currentCountsMap));
+    const effectiveLessons = unitGroups.flatMap(g => g.lessons);
+    const realGrades = getRealGradesForGrade(grade);
 
     let targetLessonId = '';
     let shouldShowOutOfRangeHint = false;
@@ -1472,28 +1622,15 @@
       if (savedLesson) {
         if (effectiveLessons.some(l => l.id === savedLesson)) {
           targetLessonId = savedLesson;
-        } else if (hasCountData && savedLesson.startsWith(grade.id + '_l')) {
+        } else if (hasCountData && realGrades.some(rg => savedLesson.startsWith(rg.id + '_'))) {
           shouldShowOutOfRangeHint = true;
         }
       }
     }
 
-    if (UNIT_GRADES.has(grade.id) && effectiveLessons.length > 0) {
-      currentUnitGroups = [];
-      for (let i = 0; i < effectiveLessons.length; i += 10) {
-        const chunk = effectiveLessons.slice(i, i + 10);
-        const firstNum = chunk[0].num !== Number.MAX_SAFE_INTEGER ? chunk[0].num : (i + 1);
-        const lastNum = chunk[chunk.length - 1].num !== Number.MAX_SAFE_INTEGER ? chunk[chunk.length - 1].num : (i + chunk.length);
-        const rangeLabel = firstNum === lastNum ? `第 ${firstNum} 课` : `第 ${firstNum}–${lastNum} 课`;
-        currentUnitGroups.push({
-          index: currentUnitGroups.length,
-          label: `单元 ${currentUnitGroups.length + 1} · ${rangeLabel}`,
-          lessons: chunk
-        });
-      }
+    if (effectiveLessons.length > 0) {
+      currentUnitGroups = unitGroups;
       uSel.innerHTML = currentUnitGroups.map(g => `<option value="${g.index}">${g.label}</option>`).join('');
-      unitField.style.display = '';
-      if (fieldsGrid) fieldsGrid.classList.add('has-unit');
 
       let targetUnitIdx = 0;
       if (targetLessonId) {
@@ -1505,19 +1642,7 @@
     } else {
       currentUnitGroups = [];
       uSel.innerHTML = '';
-      unitField.style.display = 'none';
-      if (fieldsGrid) fieldsGrid.classList.remove('has-unit');
-
-      let optionsHtml = '';
-      effectiveLessons.forEach(l => {
-        const count = Number(currentCountsMap[l.id] || 0);
-        if (bId === 'jlpt' && hasCountData && count === 0) return;
-        optionsHtml += `<option value="${l.id}" data-count="${count}">${l.name} (${count}词)</option>`;
-      });
-      lSel.innerHTML = optionsHtml;
-      if (targetLessonId && Array.from(lSel.options).some(o => o.value === targetLessonId)) {
-        lSel.value = targetLessonId;
-      }
+      lSel.innerHTML = '';
       onLessonSelectChange(false);
     }
 
@@ -1528,13 +1653,39 @@
     }
   }
 
+  async function fetchSingleGradeCounts(bId, realGradeId, reqSeq) {
+    let countsMap = null;
+    let rpcErr = null;
+    const rpcStart = performance.now();
+    try {
+      const { data, error } = await sbClient.rpc('get_lesson_counts', { p_book: bId, p_grade: realGradeId });
+      if (reqSeq !== gradeReqSeq) return null;
+      if (!error && Array.isArray(data)) {
+        countsMap = {};
+        data.forEach(row => {
+          if (row && row.lesson_id) countsMap[row.lesson_id] = Number(row.word_count || 0);
+        });
+        console.debug(`[Tangogo] lesson counts RPC (${bId}/${realGradeId}): ${(performance.now() - rpcStart).toFixed(1)} ms`);
+        return countsMap;
+      }
+      rpcErr = error || new Error('empty rpc result');
+    } catch (e) {
+      if (reqSeq !== gradeReqSeq) return null;
+      rpcErr = e;
+    }
+
+    console.warn(`get_lesson_counts RPC 失败，降级处理 (${bId}/${realGradeId}):`, rpcErr);
+    const fallbackMap = await fetchLessonCountsPaginated(bId, realGradeId, reqSeq);
+    if (reqSeq !== gradeReqSeq || !fallbackMap) return null;
+    return fallbackMap;
+  }
+
   async function onGradeChange(isInitial = false) {
     syncQuickButtons();
     const reqSeq = ++gradeReqSeq;
     const t0 = performance.now();
     const bId = document.getElementById('bookSelect').value;
     const gId = document.getElementById('gradeSelect').value;
-    localStorage.setItem('tangogo_pref_grade', gId);
 
     const book = CURRICULUM.find(b => b.id === bId);
     const grade = book ? book.children.find(g => g.id === gId) : null;
@@ -1546,9 +1697,31 @@
       return;
     }
 
-    const cachedCounts = getLessonCountsCache(bId, gId);
-    if (cachedCounts) {
-      renderLessonOptions(bId, grade, cachedCounts, { isInitial });
+    if (!grade.isVirtual) {
+      localStorage.setItem('tangogo_pref_grade', gId);
+    }
+
+    const realGrades = getRealGradesForGrade(grade);
+    const cachedPerGrade = {};
+    const mergedCached = {};
+    let hasAllCached = true;
+    let hasAnyCached = false;
+
+    realGrades.forEach(rg => {
+      const c = getLessonCountsCache(bId, rg.id);
+      if (c) {
+        cachedPerGrade[rg.id] = c;
+        Object.assign(mergedCached, c);
+        hasAnyCached = true;
+      } else {
+        hasAllCached = false;
+      }
+    });
+
+    if (hasAnyCached) {
+      renderLessonOptions(bId, grade, mergedCached, { isInitial });
+    }
+    if (hasAllCached) {
       setLessonsLoading(false);
       console.debug(`[Tangogo] lesson counts cache hit (${bId}/${gId}): ${(performance.now() - t0).toFixed(1)} ms`);
     } else {
@@ -1557,42 +1730,31 @@
 
     try {
       if (!sbClient) {
-        if (!cachedCounts) renderLessonOptions(bId, grade, {}, { isInitial });
+        if (!hasAnyCached) renderLessonOptions(bId, grade, {}, { isInitial });
         return;
       }
 
-      let countsMap = null;
-      let rpcErr = null;
-      const rpcStart = performance.now();
-      try {
-        const { data, error } = await sbClient.rpc('get_lesson_counts', { p_book: bId, p_grade: gId });
-        if (reqSeq !== gradeReqSeq) return;
-        if (!error && Array.isArray(data)) {
-          countsMap = {};
-          data.forEach(row => {
-            if (row && row.lesson_id) countsMap[row.lesson_id] = Number(row.word_count || 0);
-          });
-          console.debug(`[Tangogo] lesson counts RPC (${bId}/${gId}): ${(performance.now() - rpcStart).toFixed(1)} ms`);
-        } else {
-          rpcErr = error || new Error('empty rpc result');
-        }
-      } catch (e) {
-        if (reqSeq !== gradeReqSeq) return;
-        rpcErr = e;
-      }
+      const settled = await Promise.allSettled(
+        realGrades.map(rg => fetchSingleGradeCounts(bId, rg.id, reqSeq))
+      );
+      if (reqSeq !== gradeReqSeq) return;
 
-      if (countsMap) {
-        setLessonCountsCache(bId, gId, countsMap);
-        const preserveValue = cachedCounts ? lSel.value : '';
-        renderLessonOptions(bId, grade, countsMap, { isInitial: !cachedCounts && isInitial, preserveValue });
-      } else {
-        console.warn(`get_lesson_counts RPC 失败，降级处理 (${bId}/${gId}):`, rpcErr);
-        if (!cachedCounts) {
-          const fallbackMap = await fetchLessonCountsPaginated(bId, gId, reqSeq);
-          if (reqSeq !== gradeReqSeq || !fallbackMap) return;
-          setLessonCountsCache(bId, gId, fallbackMap);
-          renderLessonOptions(bId, grade, fallbackMap, { isInitial });
+      const mergedFresh = {};
+      let anyFreshSuccess = false;
+      realGrades.forEach((rg, idx) => {
+        const res = settled[idx];
+        if (res && res.status === 'fulfilled' && res.value) {
+          setLessonCountsCache(bId, rg.id, res.value);
+          Object.assign(mergedFresh, res.value);
+          anyFreshSuccess = true;
+        } else if (cachedPerGrade[rg.id]) {
+          Object.assign(mergedFresh, cachedPerGrade[rg.id]);
         }
+      });
+
+      if (anyFreshSuccess) {
+        const preserveValue = hasAnyCached ? lSel.value : '';
+        renderLessonOptions(bId, grade, mergedFresh, { isInitial: !hasAnyCached && isInitial, preserveValue });
       }
     } finally {
       if (reqSeq === gradeReqSeq) {
@@ -1604,8 +1766,9 @@
   function onLessonSelectChange(clearHint = true) {
     if (clearHint) clearLessonUpdateHint();
     const lSel = document.getElementById('lessonSelect');
-    const lId = lSel.value;
-    localStorage.setItem('tangogo_pref_lesson', lId);
+    const sel = resolveSelection();
+    if (sel.grade) localStorage.setItem('tangogo_pref_grade', sel.grade);
+    localStorage.setItem('tangogo_pref_lesson', sel.lesson);
 
     const opt = lSel.options[lSel.selectedIndex];
     const count = opt ? parseInt(opt.getAttribute('data-count') || '0', 10) : 0;
@@ -1618,9 +1781,7 @@
       showToast('课次加载中，请稍候');
       return;
     }
-    const book = document.getElementById('bookSelect').value;
-    const grade = document.getElementById('gradeSelect').value;
-    const lesson = document.getElementById('lessonSelect').value;
+    const { book, grade, lesson } = resolveSelection();
     if (!book || !grade || !lesson) {
       showToast('请先等待课次加载完成');
       return;
@@ -1645,9 +1806,7 @@
     const target = routes[modeName];
     if (!target) return;
 
-    const book = document.getElementById('bookSelect').value;
-    const grade = document.getElementById('gradeSelect').value;
-    const lesson = document.getElementById('lessonSelect').value;
+    const { book, grade, lesson } = resolveSelection();
     if (!book || !grade || !lesson) {
       showToast('请先等待课次加载完成');
       return;
