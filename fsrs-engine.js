@@ -44,7 +44,12 @@
   function getSbClient() {
     if (global.__tangogoSbClient) return global.__tangogoSbClient;
     if (global.supabase && global.supabase.createClient) {
-      global.__tangogoSbClient = global.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+      const clientOpts = typeof global.TangogoResilientFetch === 'function'
+        ? { global: { fetch: global.TangogoResilientFetch } }
+        : undefined;
+      global.__tangogoSbClient = clientOpts
+        ? global.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, clientOpts)
+        : global.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
       return global.__tangogoSbClient;
     }
     return null;

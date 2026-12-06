@@ -4,13 +4,21 @@
  * - 不记录或展示密钥、邮箱、答案、学生数据
  */
 (function (global) {
+  const STORAGE_KEY = 'tangogo_perf';
   let enabled = false;
   try {
-    enabled = new URLSearchParams(global.location.search).get('perf') === '1';
+    const param = new URLSearchParams(global.location.search).get('perf');
+    if (param === '1') {
+      enabled = true;
+      try { global.sessionStorage.setItem(STORAGE_KEY, '1'); } catch (e) {}
+    } else if (global.sessionStorage && global.sessionStorage.getItem(STORAGE_KEY) === '1') {
+      enabled = true;
+    }
   } catch (e) {}
   if (!enabled) return;
 
   const marks = {};
+  const retries = {};
   const meta = {
     wordCacheHit: '未知',
     lessonSnapshotUsed: '未知'
@@ -37,6 +45,12 @@
     Object.keys(marks).forEach(k => {
       lines.push(`打点[${k}]: ${marks[k]}ms`);
     });
+    const retryKeys = Object.keys(retries);
+    if (retryKeys.length > 0) {
+      retryKeys.forEach(k => {
+        lines.push(`重试[${k}]: 共尝试 ${retries[k]} 次 (retry=${retries[k] - 1})`);
+      });
+    }
 
     const nav = performance.getEntriesByType('navigation')[0];
     if (nav) {
@@ -126,12 +140,31 @@
       setTimeout(() => { copyBtn.textContent = '复制'; }, 1500);
     };
 
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.id = 'tangogoPerfClose';
+    closeBtn.textContent = '关闭诊断';
+    closeBtn.style.cssText = 'padding:3px 8px;border-radius:6px;border:1px solid rgba(148,163,184,0.45);background:transparent;color:#e2e8f0;font-size:11px;cursor:pointer;';
+    closeBtn.onclick = () => {
+      try { global.sessionStorage.removeItem(STORAGE_KEY); } catch (e) {}
+      if (wrap) { wrap.remove(); wrap = null; }
+      panel = null;
+      pre = null;
+      expanded = false;
+      try { delete global.TangogoPerf; } catch (e) { global.TangogoPerf = undefined; }
+    };
+
+    const btnGroup = document.createElement('div');
+    btnGroup.style.cssText = 'display:flex;gap:6px;align-items:center;';
+    btnGroup.appendChild(copyBtn);
+    btnGroup.appendChild(closeBtn);
+
     pre = document.createElement('pre');
     pre.id = 'tangogoPerfText';
     pre.style.cssText = 'margin:0;white-space:pre-wrap;word-break:break-all;line-height:1.45;';
 
     bar.appendChild(title);
-    bar.appendChild(copyBtn);
+    bar.appendChild(btnGroup);
     panel.appendChild(bar);
     panel.appendChild(pre);
     wrap.appendChild(panel);
@@ -162,6 +195,12 @@
     setMeta(key, val) {
       try {
         meta[key] = val;
+        if (expanded) renderPanel();
+      } catch (e) {}
+    },
+    recordRetry(label, totalAttempts) {
+      try {
+        retries[label] = totalAttempts;
         if (expanded) renderPanel();
       } catch (e) {}
     },
