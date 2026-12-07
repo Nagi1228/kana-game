@@ -1572,12 +1572,12 @@
       const savedNick = localStorage.getItem('tangogo_nickname') || currentUser.email.split('@')[0];
       avatarEl.textContent = savedAv;
       nameEl.textContent = savedNick;
-      titleEl.textContent = '账号与云端同步';
+      titleEl.textContent = '账号与云端备份';
       $('#tgo-authed-email').textContent = currentUser.email;
       const pendingCnt = KanaRecorder.getPendingCount();
       $('#tgo-sync-status-text').textContent = pendingCnt > 0
         ? `当前有 ${pendingCnt} 条离线记录待上传`
-        : '所有五十音练习记录已与云端同步';
+        : '所有五十音练习记录已备份到云端';
       unauthView.classList.add('hidden');
       authedView.classList.remove('hidden');
     } else {
@@ -1652,7 +1652,7 @@
     await KanaRecorder.syncAllLocalRunsOnLogin();
     updateAuthUI();
     $('#tgo-auth-modal').classList.add('hidden');
-    toast('登录成功，五十音记录已同步至云端');
+    toast('登录成功，五十音记录已备份至云端');
   });
 
   $('#tgo-signup-btn').addEventListener('click', async () => {
@@ -1717,7 +1717,7 @@
   $('#tgo-sync-now-btn').addEventListener('click', async () => {
     await KanaRecorder.syncAllLocalRunsOnLogin();
     updateAuthUI();
-    toast('云端同步完成');
+    toast('云端备份完成');
   });
 
   $('#tgo-signout-btn').addEventListener('click', async () => {
