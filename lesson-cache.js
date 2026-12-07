@@ -6,7 +6,7 @@
  */
 (function (global) {
   const KEY_PREFIX = 'tangogo_lesson_words_';
-  const DEFAULT_VERSION = 'v2';
+  const DEFAULT_VERSION = 'v3';
   const TTL_MS = 30 * 60 * 1000;
   const MAX_ENTRIES = 30;
   const UNIFIED_SELECT = 'id,book_id,grade_id,lesson_id,kanji,kana,pitch,pos,meaning';
