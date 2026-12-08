@@ -460,8 +460,14 @@
       <button class="icon-btn" onclick="closeSettingsModal()" aria-label="关闭">✕</button>
     </div>
     <div class="form-group">
-      <label for="setNewLimit">每日新卡上限（默认 20）</label>
-      <input type="number" id="setNewLimit" class="form-input" min="1" max="500" value="20">
+      <label for="setNewLimit">每日新卡上限（默认 60）</label>
+      <input type="number" id="setNewLimit" class="form-input" min="1" max="500" value="60">
+      <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:6px;">
+        <button type="button" class="btn-secondary" style="padding:4px 10px; font-size:12px;" onclick="document.getElementById('setNewLimit').value=20">20</button>
+        <button type="button" class="btn-secondary" style="padding:4px 10px; font-size:12px;" onclick="document.getElementById('setNewLimit').value=60">60</button>
+        <button type="button" class="btn-secondary" style="padding:4px 10px; font-size:12px;" onclick="document.getElementById('setNewLimit').value=100">100</button>
+        <button type="button" class="btn-secondary" style="padding:4px 10px; font-size:12px;" onclick="document.getElementById('setNewLimit').value=200">200</button>
+      </div>
     </div>
     <div class="form-group">
       <label for="setReviewLimit">每日复习上限（默认 200）</label>
@@ -524,6 +530,7 @@
   let currentUser = null;
 
   let reviewQueue = [];
+  let currentLessonWords = [];
   let activeCardItem = null;
   let isRevealed = false;
   let cardShownAt = Date.now();
@@ -622,6 +629,7 @@
         const data = (preloadedWords !== undefined) ? preloadedWords : await fetchCurrentLessonWordsWithCache();
         if (Array.isArray(data)) {
           lessonWords = data;
+          currentLessonWords = data;
           if (lessonWords.length === 0 && hasExplicitLessonParams) {
             try {
               localStorage.removeItem(`tangogo_lesson_counts_${LESSON_STRUCTURE_VERSION}:${currentBook}:${currentGrade}`);
@@ -997,7 +1005,8 @@
   function showCompletionScreen() {
     document.getElementById('flashcard').hidden = true;
     document.getElementById('dockBar').hidden = true;
-    document.getElementById('doneCard').hidden = false;
+    const doneCard = document.getElementById('doneCard');
+    doneCard.hidden = false;
 
     const todayStats = getTodayReviewedStats();
     document.getElementById('statCompletedToday').textContent = Math.max(completedThisSession, todayStats.totalDoneCount);
@@ -1009,6 +1018,30 @@
       return c.due && new Date(c.due).getTime() <= tomorrowEnd.getTime();
     }).length;
     document.getElementById('statTomorrowDue').textContent = tomorrowDueCount;
+
+    const settings = TangogoFSRS.getSettings();
+    let unlearnedInLesson = 0;
+    if (Array.isArray(currentLessonWords)) {
+      for (const w of currentLessonWords) {
+        if (!cardsMap[TangogoFSRS.resolveWordId(w)]) unlearnedInLesson++;
+      }
+    }
+    const titleEl = doneCard.querySelector('.done-title');
+    const descEl = document.getElementById('doneSummaryText');
+    const actionsEl = doneCard.querySelector('.done-actions');
+    if (todayStats.newDoneCount >= settings.daily_new_limit && unlearnedInLesson > 0) {
+      if (titleEl) titleEl.textContent = '今日新卡额度已用完';
+      if (descEl) descEl.textContent = `已学 ${todayStats.newDoneCount} / 上限 ${settings.daily_new_limit} 张新卡，本课还剩 ${unlearnedInLesson} 个新词`;
+      if (actionsEl) {
+        actionsEl.innerHTML = `<button class="btn-primary" onclick="openSettingsModal()">调整每日上限</button><button class="btn-secondary" onclick="location.href='index.html'">返回首页</button>`;
+      }
+    } else {
+      if (titleEl) titleEl.textContent = '今日闪卡任务已完成！';
+      if (descEl) descEl.textContent = '所有到期卡片与今日新卡均已按 FSRS 记忆曲线完成调度。';
+      if (actionsEl) {
+        actionsEl.innerHTML = `<button class="btn-primary" onclick="location.href='index.html'">返回首页</button><button class="btn-secondary" onclick="openSettingsModal()">调整每日上限</button>`;
+      }
+    }
   }
 
   /* 设置弹窗 */

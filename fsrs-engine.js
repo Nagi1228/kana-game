@@ -16,7 +16,7 @@
   };
 
   const DEFAULT_SETTINGS = {
-    daily_new_limit: 20,
+    daily_new_limit: 60,
     daily_review_limit: 200,
     request_retention: 0.90
   };
@@ -84,7 +84,7 @@
 
   async function saveSettings(newSettings, user) {
     const merged = { ...getSettings(), ...newSettings };
-    merged.daily_new_limit = Math.max(1, Math.min(500, parseInt(merged.daily_new_limit, 10) || 20));
+    merged.daily_new_limit = Math.max(1, Math.min(500, parseInt(merged.daily_new_limit, 10) || 60));
     merged.daily_review_limit = Math.max(1, Math.min(2000, parseInt(merged.daily_review_limit, 10) || 200));
     merged.request_retention = Math.min(0.99, Math.max(0.70, Number(merged.request_retention) || 0.90));
     localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(merged));
