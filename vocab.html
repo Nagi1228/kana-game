@@ -462,7 +462,9 @@ select.deck-pick:focus { border-color: var(--accent); }
       badge.innerText = '正在统计整册词数...';
 
       lessonCountsMap = {};
+      const lessonPubMap = {};
       let totalGradeWords = 0;
+      let totalPubWords = 0;
 
       if (sbClient) {
         try {
@@ -472,7 +474,7 @@ select.deck-pick:focus { border-color: var(--accent); }
           while (true) {
             const { data, error } = await sbClient
               .from('words')
-              .select('id, lesson_id')
+              .select('id, lesson_id, is_published')
               .eq('book_id', bId)
               .eq('grade_id', gId)
               .order('id', { ascending: true })
@@ -486,6 +488,10 @@ select.deck-pick:focus { border-color: var(--accent); }
               }
               totalGradeWords += 1;
               lessonCountsMap[row.lesson_id] = (lessonCountsMap[row.lesson_id] || 0) + 1;
+              if (row.is_published) {
+                totalPubWords += 1;
+                lessonPubMap[row.lesson_id] = (lessonPubMap[row.lesson_id] || 0) + 1;
+              }
             });
             if (data.length < pageSize) break;
             from += pageSize;
@@ -495,7 +501,7 @@ select.deck-pick:focus { border-color: var(--accent); }
         }
       }
 
-      badge.innerText = `本册总词数：${totalGradeWords} 词`;
+      badge.innerHTML = `本册总词数：${totalGradeWords} 词 <small style="font-weight:500;opacity:0.78;">（其中已发布 ${totalPubWords} 词）</small>`;
 
       let effectiveLessons = grade.lessons;
       if (bId === 'jlpt') {
@@ -510,13 +516,35 @@ select.deck-pick:focus { border-color: var(--accent); }
         }
       }
 
+      const pubOrMixed = [];
+      const allUnpub = [];
       effectiveLessons.forEach(l => {
-        const c = lessonCountsMap[l.id] || 0;
-        lSel.innerHTML += `<option value="${l.id}">${l.name} (${c}词)</option>`;
+        const total = lessonCountsMap[l.id] || 0;
+        const pub = lessonPubMap[l.id] || 0;
+        if (total > 0 && pub === 0) {
+          allUnpub.push({ l, total, pub });
+        } else {
+          pubOrMixed.push({ l, total, pub });
+        }
+      });
+      const orderedLessons = pubOrMixed.concat(allUnpub);
+
+      orderedLessons.forEach(({ l, total, pub }) => {
+        let label;
+        if (total > 0 && pub === 0) {
+          label = `${l.name} (${total}词 · 未发布)`;
+        } else if (pub > 0 && pub < total) {
+          label = `${l.name} (已发布 ${pub} / 共 ${total} 词)`;
+        } else {
+          label = `${l.name} (${total}词)`;
+        }
+        lSel.innerHTML += `<option value="${l.id}">${label}</option>`;
       });
 
-      if (prevLessonVal && effectiveLessons.some(l => l.id === prevLessonVal)) {
+      if (prevLessonVal && orderedLessons.some(({ l }) => l.id === prevLessonVal)) {
         lSel.value = prevLessonVal;
+      } else if (pubOrMixed.length > 0) {
+        lSel.value = pubOrMixed[0].l.id;
       }
 
       loadWords();
