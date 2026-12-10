@@ -366,7 +366,7 @@ const sbClient = window.supabase
   : null;
 let currentUser = null;
 
-const LESSON_STRUCTURE_VERSION = 'v2';
+const LESSON_STRUCTURE_VERSION = 'v4';
 async function initAuth() {
   if (!sbClient) return;
   try {
@@ -416,14 +416,19 @@ function getDeckLabel(b, g, l) {
   if (isMistakeDrill) return '错词本专练';
   const bookMap = {
     'std_beg': '新版标准日本语初级',
+    'std_int': '新版标准日本语中级',
     'pep_jr': '人教版初中日语（新）',
     'pep_sr': '人教版高中日语',
+    'newera': '新时代大学日语',
     'jlpt': 'JLPT'
   };
   const gradeMap = {
     'std_beg_1': '初级上册', 'std_beg_2': '初级下册',
+    'std_int_1': '中级上册', 'std_int_2': '中级下册',
     'pep_jr_7': '七年级', 'pep_jr_8': '八年级', 'pep_jr_9': '九年级',
     'pep_sr_b1': '必修', 'pep_sr_b2': '必修', 'pep_sr_b3': '必修',
+    'pep_sr_e1': '选择性必修', 'pep_sr_e2': '选择性必修',
+    'newera_1': '第1册', 'newera_2': '第2册',
     'jlpt_n5': 'N5', 'jlpt_n4': 'N4', 'jlpt_n3': 'N3', 'jlpt_n2': 'N2', 'jlpt_n1': 'N1'
   };
   let lessonName = '';
@@ -434,8 +439,11 @@ function getDeckLabel(b, g, l) {
     const idx = parseInt(l.split('_l')[1], 10);
     let offset = 0;
     if (g === 'std_beg_2') offset = 24;
+    else if (g === 'std_int_2') offset = 16;
     else if (g === 'pep_sr_b2') offset = 4;
     else if (g === 'pep_sr_b3') offset = 8;
+    else if (g === 'pep_sr_e2') offset = 8;
+    else if (g === 'newera_1') offset = 2;
     lessonName = `第${idx + offset}课`;
   }
   return [bookMap[b] || b, gradeMap[g] || g, lessonName].filter(Boolean).join(' · ');
@@ -545,7 +553,8 @@ function getNextLessonCandidate() {
 
 const CROSS_GRADE_NEXT = {
   pep_sr_b1: 'pep_sr_b2',
-  pep_sr_b2: 'pep_sr_b3'
+  pep_sr_b2: 'pep_sr_b3',
+  pep_sr_e1: 'pep_sr_e2'
 };
 let resolvedNextTarget = null;
 let hasNextLessonPromise = null;

@@ -1117,12 +1117,15 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
-  const LESSON_STRUCTURE_VERSION = 'v3';
+  const LESSON_STRUCTURE_VERSION = 'v4';
   const UNIT_SIZE_BY_GRADE = {
     jlpt_n3: 10, jlpt_n2: 10, jlpt_n1: 10,
     jlpt_n5: 5, jlpt_n4: 5,
     pep_jr_7: 3, pep_jr_8: 3, pep_jr_9: 3,
-    std_beg_1: 4, std_beg_2: 4
+    std_beg_1: 4, std_beg_2: 4,
+    std_int_1: 4, std_int_2: 4,
+    pep_sr_elec: 4,
+    newera_1: 6, newera_2: 6
   };
   const DEFAULT_UNIT_SIZE = 5;
   const sbClient = TangogoFSRS.getSbClient();
@@ -1173,6 +1176,13 @@
       ]
     },
     {
+      id: 'std_int', name: '新版标准日本语中级',
+      children: [
+        { id: 'std_int_1', name: '中级上册', lessons: makeLessons('std_int_1', 16) },
+        { id: 'std_int_2', name: '中级下册', lessons: makeLessons('std_int_2', 16, 17) }
+      ]
+    },
+    {
       id: 'pep_jr', name: '人教版初中日语（新）',
       children: [
         {
@@ -1200,7 +1210,23 @@
             { id: 'pep_sr_b2', name: '必修二', lessons: makeLessons('pep_sr_b2', 4, 5) },
             { id: 'pep_sr_b3', name: '必修三', lessons: makeLessons('pep_sr_b3', 4, 9) }
           ]
+        },
+        {
+          id: 'pep_sr_elec',
+          name: '选择性必修',
+          isVirtual: true,
+          parts: [
+            { id: 'pep_sr_e1', name: '选择性必修一', lessons: makeLessons('pep_sr_e1', 8) },
+            { id: 'pep_sr_e2', name: '选择性必修二', lessons: makeLessons('pep_sr_e2', 8, 9) }
+          ]
         }
+      ]
+    },
+    {
+      id: 'newera', name: '新时代大学日语',
+      children: [
+        { id: 'newera_1', name: '第1册', lessons: makeLessons('newera_1', 16, 3) },
+        { id: 'newera_2', name: '第2册', lessons: makeLessons('newera_2', 18) }
       ]
     },
     {
