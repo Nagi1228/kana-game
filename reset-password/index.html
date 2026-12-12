@@ -193,8 +193,8 @@
 
     <div class="form-group">
       <label for="newPassword">新密码</label>
-      <input type="password" id="newPassword" class="form-input" placeholder="请输入新密码" autocomplete="new-password">
-      <div class="hint-rule">最短 6 位字符，建议包含字母与数字</div>
+      <input type="password" id="newPassword" class="form-input" minlength="8" placeholder="不少于 8 位，需包含字母和数字" autocomplete="new-password">
+      <div class="hint-rule">不少于 8 位，需包含字母和数字</div>
     </div>
 
     <div class="form-group">
@@ -308,6 +308,25 @@
     }, 1500);
   }
 
+  function validateStrongPassword(pwd) {
+    return typeof pwd === 'string' && pwd.length >= 8 && /[A-Za-z]/.test(pwd) && /\d/.test(pwd);
+  }
+
+  function formatResetError(err, fallbackMsg) {
+    const code = err && err.code ? String(err.code) : '';
+    switch (code) {
+      case 'weak_password':
+        return '密码强度不足，请设置不少于 8 位且包含字母和数字的密码';
+      case 'over_email_send_rate_limit':
+        return '发信过于频繁，请稍后再试';
+      case 'same_password':
+        return '新密码不能与原密码相同';
+      default:
+        console.error('Auth error:', err);
+        return fallbackMsg || '操作失败，请稍后重试';
+    }
+  }
+
   async function submitNewPassword() {
     const pwd = document.getElementById('newPassword').value;
     const confirmPwd = document.getElementById('confirmPassword').value;
@@ -316,8 +335,8 @@
 
     errBox.classList.add('hidden');
 
-    if (!pwd || pwd.length < 6) {
-      errBox.textContent = '新密码长度不能少于 6 位。';
+    if (!validateStrongPassword(pwd)) {
+      errBox.textContent = '新密码不少于 8 位，需包含字母和数字。';
       errBox.classList.remove('hidden');
       return;
     }
@@ -335,7 +354,7 @@
     btn.textContent = '确认修改密码';
 
     if (error) {
-      errBox.textContent = '修改密码失败：' + error.message;
+      errBox.textContent = formatResetError(error, '修改密码失败，请稍后重试');
       errBox.classList.remove('hidden');
       return;
     }
@@ -356,12 +375,12 @@
 
     btn.disabled = true;
     const { error } = await sbClient.auth.resetPasswordForEmail(email, {
-      redirectTo: window.location.origin + '/reset-password/'
+      redirectTo: 'https://tangogo.online/reset-password'
     });
     btn.disabled = false;
 
     if (error) {
-      box.textContent = '发送失败：' + error.message;
+      box.textContent = formatResetError(error, '发送失败，请稍后重试');
       box.className = 'status-box error';
       box.classList.remove('hidden');
       return;
