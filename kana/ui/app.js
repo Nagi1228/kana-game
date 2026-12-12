@@ -1635,6 +1635,29 @@
     }, 1000);
   }
 
+  function validateStrongPassword(pwd) {
+    return typeof pwd === 'string' && pwd.length >= 8 && /[A-Za-z]/.test(pwd) && /\d/.test(pwd);
+  }
+
+  function formatKanaAuthError(err, fallbackMsg) {
+    const code = err && err.code ? String(err.code) : '';
+    switch (code) {
+      case 'weak_password':
+        return '密码强度不足，请设置不少于 8 位且包含字母和数字的密码';
+      case 'user_already_exists':
+        return '该邮箱已注册，请直接登录或点击“忘记密码？”';
+      case 'over_email_send_rate_limit':
+        return '发信过于频繁，请稍后再试';
+      case 'email_not_confirmed':
+        return '邮箱尚未验证，可点重新发送';
+      case 'invalid_credentials':
+        return '账号或密码错误';
+      default:
+        console.error('Auth error:', err);
+        return fallbackMsg || '操作失败，请稍后重试';
+    }
+  }
+
   $('#tgo-signin-btn').addEventListener('click', async () => {
     const email = $('#tgo-email-input').value.trim();
     const password = $('#tgo-pwd-input').value;
@@ -1642,10 +1665,9 @@
     if (!sbClient) return toast('登录组件加载失败，请刷新页面；如仍不行，请换用 Chrome、Edge 或系统自带浏览器，或联系 lpq9306@outlook.com');
     const { data, error } = await sbClient.auth.signInWithPassword({ email, password });
     if (error) {
-      const msg = error.message.includes('Email not confirmed')
-        ? '该邮箱尚未验证，请查收验证邮件或点击下方重新发送。'
-        : '登录失败: ' + error.message;
-      showKanaAuthNotice(msg, { isError: true, showResend: error.message.includes('Email not confirmed') });
+      const isUnconfirmed = error.code === 'email_not_confirmed';
+      const msg = formatKanaAuthError(error, '登录失败，请稍后重试');
+      showKanaAuthNotice(msg, { isError: true, showResend: isUnconfirmed });
       return toast(msg);
     }
     currentUser = data.user;
@@ -1659,16 +1681,21 @@
     const email = $('#tgo-email-input').value.trim();
     const password = $('#tgo-pwd-input').value;
     if (!email || !password) return toast('请填写邮箱和密码');
-    if (password.length < 6) return toast('密码不少于 6 位');
+    if (!validateStrongPassword(password)) {
+      const msg = '密码不少于 8 位，需包含字母和数字';
+      showKanaAuthNotice(msg, { isError: true });
+      return toast(msg);
+    }
     if (!sbClient) return toast('登录组件加载失败，请刷新页面；如仍不行，请换用 Chrome、Edge 或系统自带浏览器，或联系 lpq9306@outlook.com');
     const { data, error } = await sbClient.auth.signUp({
       email,
       password,
-      options: { emailRedirectTo: window.location.origin + '/' }
+      options: { emailRedirectTo: 'https://tangogo.online/' }
     });
     if (error) {
-      showKanaAuthNotice('注册失败: ' + error.message, { isError: true });
-      return toast('注册失败: ' + error.message);
+      const msg = formatKanaAuthError(error, '注册失败，请稍后重试');
+      showKanaAuthNotice(msg, { isError: true });
+      return toast(msg);
     }
     if (data && data.session && data.user) {
       currentUser = data.user;
@@ -1676,8 +1703,10 @@
       updateAuthUI();
       $('#tgo-auth-modal').classList.add('hidden');
       toast('注册成功！');
+    } else if (data && data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+      showKanaAuthNotice('该邮箱可能已注册，请直接登录，或点击“忘记密码？”找回', { isError: true, showResend: false });
     } else {
-      showKanaAuthNotice(`验证邮件已发送到 ${email}，请查收（也请看看垃圾邮件箱）。`, { showResend: true });
+      showKanaAuthNotice(`验证邮件已发送到 ${email}，请查收（也请看垃圾邮件箱），点击邮件里的链接后回到这里登录`, { showResend: true });
       startKanaResendCooldown(60);
     }
   });
@@ -1688,13 +1717,14 @@
     const { error } = await sbClient.auth.resend({
       type: 'signup',
       email,
-      options: { emailRedirectTo: window.location.origin + '/' }
+      options: { emailRedirectTo: 'https://tangogo.online/' }
     });
     if (error) {
-      showKanaAuthNotice('重发失败: ' + error.message, { isError: true, showResend: true });
+      const msg = formatKanaAuthError(error, '重发失败，请稍后重试');
+      showKanaAuthNotice(msg, { isError: true, showResend: true });
       return;
     }
-    showKanaAuthNotice(`验证邮件已重新发送到 ${email}，请查收（也请看看垃圾邮件箱）。`, { showResend: true });
+    showKanaAuthNotice(`验证邮件已重新发送到 ${email}，请查收（也请看垃圾邮件箱）。`, { showResend: true });
     startKanaResendCooldown(60);
   });
 
@@ -1705,10 +1735,11 @@
       return;
     }
     const { error } = await sbClient.auth.resetPasswordForEmail(email, {
-      redirectTo: window.location.origin + '/reset-password/'
+      redirectTo: 'https://tangogo.online/reset-password'
     });
     if (error) {
-      showKanaAuthNotice('发送重置邮件失败: ' + error.message, { isError: true });
+      const msg = formatKanaAuthError(error, '发送重置邮件失败，请稍后重试');
+      showKanaAuthNotice(msg, { isError: true });
       return;
     }
     showKanaAuthNotice(`密码重置邮件已发送到 ${email}，请查收邮件设置新密码。`);
