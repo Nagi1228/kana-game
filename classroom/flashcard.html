@@ -1,0 +1,1076 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>课堂闪卡 · Tangogo</title>
+<link rel="icon" type="image/png" sizes="32x32" href="../favicon-32.png?v=4">
+<link rel="apple-touch-icon" sizes="192x192" href="../favicon-192.png?v=4">
+<meta name="color-scheme" content="light dark">
+<link rel="dns-prefetch" href="https://zbfjbtzvnhmfzyvooact.supabase.co">
+<link rel="preconnect" href="https://zbfjbtzvnhmfzyvooact.supabase.co" crossorigin>
+<script src="/vendor/supabase-js.umd.js?v=2.119.2"></script>
+<script>
+  if (!window.supabase) {
+    document.write('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"><\/script>');
+  }
+</script>
+<script src="../supabase-resilient-fetch.js"></script>
+<script src="../fsrs-engine.js?v=2"></script>
+<script src="../lesson-cache.js"></script>
+<script src="../lesson-counts-snapshot.js"></script>
+<script src="../pitch-accent.js"></script>
+<script src="./roster.js"></script>
+<script src="./roster-widget.js"></script>
+<script>
+  (function () {
+    var t = null;
+    try { t = localStorage.getItem('kana-theme'); } catch (e) {}
+    if (!t) t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', t);
+  })();
+</script>
+<style>
+  :root {
+    --bg: #f6f3ec;
+    --surface: #fbf9f5;
+    --field: #ece7db;
+    --ink: #2b2a26;
+    --muted: #5b564a;
+    --line: #e7e1d4;
+    --accent: #2f5d62;
+    --accent-soft: #dbe7e8;
+    --on-accent: #ffffff;
+    --shadow: 0 1px 2px rgba(43, 42, 38, .04), 0 10px 26px -14px rgba(43, 42, 38, .12);
+    --ring: 0 0 0 4px rgba(47, 93, 98, .22);
+    --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB",
+            "Noto Sans SC", "Noto Sans JP", "Yu Gothic UI", system-ui, sans-serif;
+    --logo-main: #193b36;
+    --logo-accent: #df684f;
+    --tg-panel-bg: #eef3f2;
+    --tg-panel-border: #dbe5e4;
+    --tg-panel-title: #1f3a3d;
+    --tg-panel-sub: #4f6367;
+    --tg-pill-bg: #fbfdfd;
+    --tg-pill-border: #c6d5d9;
+    --tg-pill-ink: #2c4448;
+    --tg-pill-active-bg: #2f5d62;
+    --tg-pill-active-ink: #ffffff;
+    --tg-select-bg: #ffffff;
+    --tg-select-border: #cfdcdb;
+    --tg-select-ink: #1f3a3d;
+    --tg-stats-line: #d5e1e0;
+    --red: #dc2626; --red-soft: rgba(220, 38, 38, .10); --red-border: rgba(220, 38, 38, .35);
+    --amber: #d97706; --amber-soft: rgba(217, 119, 6, .11); --amber-border: rgba(217, 119, 6, .35);
+    --green: #16a34a; --green-soft: rgba(22, 163, 74, .10); --green-border: rgba(22, 163, 74, .35);
+  }
+  :root[data-theme="dark"] {
+    --bg: #121210;
+    --surface: #1b1a17;
+    --field: #25231f;
+    --ink: #efece4;
+    --muted: #a6a095;
+    --line: #2e2c26;
+    --accent: #74a9ae;
+    --accent-soft: rgba(116, 169, 174, .14);
+    --on-accent: #121210;
+    --shadow: 0 2px 8px rgba(0,0,0,.45);
+    --ring: 0 0 0 4px rgba(116, 169, 174, .25);
+    --logo-main: #efece4;
+    --logo-accent: #e87a64;
+    --tg-panel-bg: #182121;
+    --tg-panel-border: #2a3939;
+    --tg-panel-title: #e3f0ef;
+    --tg-panel-sub: #9cb8b6;
+    --tg-pill-bg: #222d2d;
+    --tg-pill-border: #354747;
+    --tg-pill-ink: #d2e4e4;
+    --tg-pill-active-bg: #74a9ae;
+    --tg-pill-active-ink: #121210;
+    --tg-select-bg: #1b1a17;
+    --tg-select-border: #354747;
+    --tg-select-ink: #efece4;
+    --tg-stats-line: #2a3939;
+    --red: #f87171; --red-soft: rgba(248, 113, 113, .14); --red-border: rgba(248, 113, 113, .38);
+    --amber: #fbbf24; --amber-soft: rgba(251, 191, 36, .14); --amber-border: rgba(251, 191, 36, .38);
+    --green: #4ade80; --green-soft: rgba(74, 222, 128, .14); --green-border: rgba(74, 222, 128, .38);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: var(--font); background: var(--bg); color: var(--ink);
+    display: flex; flex-direction: column; overflow: hidden; -webkit-font-smoothing: antialiased;
+  }
+  a, button, select { font-family: inherit; color: inherit; }
+  a:focus-visible, button:focus-visible, select:focus-visible { outline: none; box-shadow: var(--ring); }
+  .hidden { display: none !important; }
+
+  .header { background: var(--surface); border-bottom: 1px solid var(--line); flex-shrink: 0; }
+  .header-inner {
+    max-width: 1440px; margin: 0 auto; padding: 0 20px; height: 56px;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  }
+  .logo { font-size: 20px; font-weight: 850; text-decoration: none; color: var(--logo-main); flex-shrink: 0; }
+  .logo span { color: var(--logo-accent); }
+  .nav { display: flex; align-items: center; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+  .nav::-webkit-scrollbar { display: none; }
+  .nav a { text-decoration: none; font-size: 13.5px; font-weight: 600; color: var(--muted); padding: 6px 11px; border-radius: 9px; white-space: nowrap; }
+  .nav a:hover, .nav a.active { background: var(--field); color: var(--ink); }
+  .icon-btn { width: 34px; height: 34px; border-radius: 9px; border: 1px solid var(--line); background: var(--surface); display: grid; place-items: center; cursor: pointer; flex-shrink: 0; }
+  .icon-btn svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  :root:not([data-theme="dark"]) .icon-btn .sun { display: none; }
+  :root[data-theme="dark"] .icon-btn .moon { display: none; }
+  body.is-fullscreen .header { display: none; }
+
+  /* Setup view (1200px max, 2 columns, fits 1366x768) */
+  .setup-wrap {
+    flex: 1; min-height: 0; max-width: 1200px; width: 100%; margin: 0 auto;
+    padding: 14px 18px; display: flex; flex-direction: column; gap: 12px;
+  }
+  .setup-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; flex-shrink: 0; }
+  .setup-top h1 { font-size: 20px; font-weight: 850; }
+  .setup-grid {
+    flex: 1; min-height: 0; display: grid; grid-template-columns: 1.05fr 1fr; gap: 16px;
+  }
+  .panel {
+    background: var(--tg-panel-bg); border: 1px solid var(--tg-panel-border); border-radius: 20px;
+    box-shadow: var(--shadow); padding: 18px 20px; display: flex; flex-direction: column; min-height: 0;
+  }
+  .preview-card {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 20px;
+    box-shadow: var(--shadow); padding: 18px 20px; display: flex; flex-direction: column; min-height: 0;
+  }
+  .panel-title { font-size: 15.5px; font-weight: 800; color: var(--tg-panel-title); margin-bottom: 10px; }
+  .recent-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 12px; }
+  .quick-pills { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+  .quick-pill {
+    height: 32px; padding: 0 11px; border-radius: 999px; border: 1px solid var(--tg-pill-border);
+    background: var(--tg-pill-bg); color: var(--tg-pill-ink); font-size: 12.5px; font-weight: 600; cursor: pointer; white-space: nowrap;
+  }
+  .quick-pill:hover { border-color: var(--tg-pill-active-bg); }
+  .quick-pill.active { background: var(--tg-pill-active-bg); color: var(--tg-pill-active-ink); border-color: var(--tg-pill-active-bg); }
+
+  .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .field label { display: block; margin-bottom: 6px; font-size: 12px; color: var(--tg-panel-sub); font-weight: 600; }
+  .select-wrap { position: relative; }
+  .select-wrap select {
+    width: 100%; height: 42px; padding: 0 34px 0 12px; border-radius: 11px;
+    border: 1px solid var(--tg-select-border); background: var(--tg-select-bg); color: var(--tg-select-ink);
+    font-size: 14px; font-weight: 600; appearance: none; -webkit-appearance: none; cursor: pointer;
+    text-overflow: ellipsis; white-space: nowrap; overflow: hidden;
+  }
+  .select-wrap .icon {
+    position: absolute; right: 12px; top: 50%; width: 15px; height: 15px; margin-top: -7.5px;
+    color: var(--tg-panel-sub); pointer-events: none; stroke: currentColor; fill: none; stroke-width: 2;
+  }
+  .stats-bar {
+    margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--tg-stats-line);
+    display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;
+  }
+  .stat-col b { display: block; font-size: 20px; font-weight: 700; color: var(--tg-panel-title); }
+  .stat-col span { font-size: 12px; color: var(--tg-panel-sub); }
+
+  .preview-list {
+    flex: 1; min-height: 120px; overflow-y: auto; border: 1px solid var(--line); border-radius: 12px;
+    padding: 6px 10px; background: var(--field);
+  }
+  .preview-row {
+    display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: 8px; padding: 6px 4px;
+    border-bottom: 1px dashed var(--line); font-size: 13px; align-items: baseline;
+  }
+  .preview-row:last-child { border-bottom: none; }
+  .opt-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .btn-primary {
+    width: 100%; height: 46px; border-radius: 12px; border: none; background: var(--accent);
+    color: var(--on-accent); font-size: 15.5px; font-weight: 700; cursor: pointer; flex-shrink: 0;
+  }
+  .btn-primary:hover { opacity: .92; }
+  .btn-secondary {
+    height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--field); font-size: 13.5px; font-weight: 600; cursor: pointer;
+  }
+
+  /* Study view */
+  .study-shell {
+    flex: 1; display: flex; flex-direction: column; min-height: 0;
+    max-width: 1680px; width: 100%; margin: 0 auto; padding: 10px 18px 16px;
+  }
+  .toolbar {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 8px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; flex-shrink: 0;
+  }
+  .tb-left, .tb-mid, .tb-right { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .tb-btn {
+    height: 34px; padding: 0 11px; border-radius: 8px; border: 1px solid var(--line);
+    background: var(--field); font-size: 12.5px; font-weight: 600; cursor: pointer;
+  }
+  .tb-btn.active { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+  .deck-pill { font-size: 13px; font-weight: 700; color: var(--ink); }
+  .cnt-badge { font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 999px; }
+  .cnt-bad { background: var(--red-soft); color: var(--red); }
+  .cnt-mid { background: var(--amber-soft); color: var(--amber); }
+  .cnt-ok { background: var(--green-soft); color: var(--green); }
+  body.is-fullscreen .tb-hide-fs { display: none; }
+
+  .progress-track { height: 5px; background: var(--field); border-radius: 999px; overflow: hidden; margin: 8px 0 10px; flex-shrink: 0; }
+  .progress-fill { height: 100%; background: var(--accent); width: 0%; transition: width .2s ease; }
+
+  .stage {
+    flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 220px; gap: 16px; align-items: stretch;
+  }
+  .card-scene { perspective: 1400px; min-height: 0; display: flex; }
+  .flip-card {
+    position: relative; width: 100%; height: 100%; cursor: pointer;
+    transform-style: preserve-3d; transition: transform .5s cubic-bezier(.2, .85, .3, 1);
+  }
+  .flip-card.flipped { transform: rotateY(180deg); }
+  .flip-card.no-transition { transition: none !important; }
+  @media (prefers-reduced-motion: reduce) { .flip-card { transition: none; } }
+
+  .card-face {
+    position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden;
+    background: var(--surface); border: 1.5px solid var(--line); border-radius: 24px;
+    box-shadow: var(--shadow); padding: 24px 32px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; overflow: hidden;
+  }
+  .card-back { transform: rotateY(180deg); gap: clamp(8px, 1.5vh, 18px); }
+  .face-hint { position: absolute; bottom: 16px; font-size: 13px; color: var(--muted); opacity: .75; }
+
+  .front-word { font-size: clamp(44px, 8.5vw, 172px); font-weight: 850; line-height: 1.15; word-break: keep-all; overflow-wrap: anywhere; }
+  .back-kanji { font-size: clamp(32px, 5.5vw, 96px); font-weight: 850; line-height: 1.12; color: var(--ink); }
+  .back-kana-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px; }
+  .back-kana { font-size: clamp(24px, 3.6vw, 60px); font-weight: 700; color: var(--accent); }
+  .back-pos { display: inline-block; padding: 4px 16px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: clamp(15px, 1.7vw, 34px); font-weight: 700; }
+  .back-meaning { font-size: clamp(22px, 3vw, 62px); font-weight: 700; line-height: 1.3; max-width: 92%; overflow-wrap: anywhere; }
+  .back-meaning.len-md { font-size: clamp(20px, 2.3vw, 44px); }
+  .back-meaning.len-lg { font-size: clamp(17px, 1.8vw, 34px); }
+
+  /* Controls column: 上一个 and 下一个 identical size */
+  .controls-col { display: flex; flex-direction: column; gap: 10px; justify-content: center; }
+  .rate-btn {
+    flex: 1; max-height: 92px; min-height: 54px;
+    border-radius: 16px; border: 1.5px solid var(--line);
+    font-size: clamp(15px, 1.3vw, 20px); font-weight: 800;
+    cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    transition: transform .1s, opacity .15s;
+  }
+  .rate-btn:active:not(:disabled) { transform: scale(.98); }
+  .rate-btn:disabled { opacity: .42; cursor: not-allowed; }
+  .rate-btn small { font-size: 11px; font-weight: 600; opacity: .75; }
+  .btn-bad { background: var(--red-soft); border-color: var(--red-border); color: var(--red); }
+  .btn-mid { background: var(--amber-soft); border-color: var(--amber-border); color: var(--amber); }
+  .btn-ok { background: var(--green-soft); border-color: var(--green-border); color: var(--green); }
+  .btn-next { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .btn-prev { background: var(--field); color: var(--ink); }
+
+  /* Complete view */
+  .done-wrap { flex: 1; overflow-y: auto; padding: 20px; display: flex; justify-content: center; align-items: flex-start; }
+  .done-card {
+    width: 100%; max-width: 820px; background: var(--surface); border: 1px solid var(--line);
+    border-radius: 22px; box-shadow: var(--shadow); padding: 26px 24px;
+  }
+  .done-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 16px 0; }
+  .stat-box { background: var(--field); border-radius: 12px; padding: 12px; text-align: center; }
+  .stat-box b { display: block; font-size: 24px; font-weight: 850; }
+  .stat-box span { font-size: 12px; color: var(--muted); }
+  .done-list { margin: 14px 0; max-height: 320px; overflow-y: auto; border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; }
+  .done-item { display: flex; flex-wrap: wrap; gap: 10px; padding: 7px 0; border-bottom: 1px dashed var(--line); font-size: 14px; }
+  .done-item:last-child { border-bottom: none; }
+  .done-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+  .done-actions button { flex: 1; min-width: 150px; }
+
+  @media (max-width: 900px), (orientation: portrait) {
+    .setup-wrap { overflow-y: auto; }
+    .setup-grid { grid-template-columns: 1fr; }
+    .stage { grid-template-columns: 1fr; grid-template-rows: 1fr auto; gap: 10px; }
+    .controls-col { flex-direction: row; flex-wrap: wrap; }
+    .rate-btn { min-width: 72px; min-height: 48px; max-height: 58px; font-size: 14px; flex: 1 1 0; }
+    .rate-btn small { display: none; }
+  }
+  @media (max-width: 600px) {
+    body { overflow-y: auto; height: auto; min-height: 100%; }
+    .fields { grid-template-columns: 1fr; }
+    .card-face { padding: 16px; border-radius: 18px; }
+    .study-shell { padding: 8px 10px 12px; min-height: calc(100vh - 56px); }
+    .done-stats { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+<header class="header">
+  <div class="header-inner">
+    <a class="logo" href="../index.html">Tango<span>go</span></a>
+    <nav class="nav" aria-label="主导航">
+      <a href="../index.html">首页</a>
+      <a href="./index.html">课堂工具</a>
+      <a href="./flashcard.html" class="active">课堂闪卡</a>
+      <a href="./picker.html">随机点名</a>
+    </nav>
+    <button class="icon-btn" id="themeBtn" type="button" aria-label="切换深浅主题">
+      <svg class="moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
+      <svg class="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+    </button>
+  </div>
+</header>
+
+<!-- 1. 选课页面（宽屏左右两栏） -->
+<section class="setup-wrap" id="setupView">
+  <div class="setup-top">
+    <h1>课堂闪卡 · 选择课程</h1>
+    <div id="compactRosterSetup"></div>
+  </div>
+
+  <div class="setup-grid">
+    <!-- 左栏：首页同款选词书 -->
+    <div class="panel">
+      <div class="panel-title">选择词书</div>
+      <div class="recent-row hidden" id="recentRow"></div>
+      <div class="quick-pills" role="group" aria-label="快捷切换词书">
+        <button type="button" class="quick-pill" data-qbook="pep_jr">人教版</button>
+        <button type="button" class="quick-pill" data-qbook="std_beg">新标日</button>
+        <button type="button" class="quick-pill" data-qbook="std_int">标日中级</button>
+        <button type="button" class="quick-pill" data-qbook="newera">新时代</button>
+        <button type="button" class="quick-pill" data-qbook="jlpt" data-qgrade="jlpt_n5">N5</button>
+        <button type="button" class="quick-pill" data-qbook="jlpt" data-qgrade="jlpt_n4">N4</button>
+        <button type="button" class="quick-pill" data-qbook="jlpt" data-qgrade="jlpt_n3">N3</button>
+        <button type="button" class="quick-pill" data-qbook="jlpt" data-qgrade="jlpt_n2">N2</button>
+        <button type="button" class="quick-pill" data-qbook="jlpt" data-qgrade="jlpt_n1">N1</button>
+      </div>
+
+      <div class="fields">
+        <div class="field">
+          <label for="bookSelect">教材系列</label>
+          <div class="select-wrap">
+            <select id="bookSelect"></select>
+            <svg class="icon" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
+          </div>
+        </div>
+        <div class="field">
+          <label for="gradeSelect">年级 / 分册</label>
+          <div class="select-wrap">
+            <select id="gradeSelect"></select>
+            <svg class="icon" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
+          </div>
+        </div>
+        <div class="field">
+          <label for="unitSelect">单元</label>
+          <div class="select-wrap">
+            <select id="unitSelect"></select>
+            <svg class="icon" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
+          </div>
+        </div>
+        <div class="field">
+          <label for="lessonSelect">章节 / 课时</label>
+          <div class="select-wrap">
+            <select id="lessonSelect"></select>
+            <svg class="icon" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
+          </div>
+        </div>
+      </div>
+
+      <div class="stats-bar">
+        <div class="stat-col"><b id="statLesson">0</b><span>本课词数</span></div>
+        <div class="stat-col"><b id="statGrade">0</b><span>本册总词数</span></div>
+      </div>
+
+      <div class="opt-row">
+        <span style="font-size:12.5px;font-weight:700;color:var(--muted);">展示方向：</span>
+        <button type="button" class="quick-pill active" data-dir="kanji2kana">汉字 → 假名+意思</button>
+        <button type="button" class="quick-pill" data-dir="kana2kanji">假名 → 汉字+意思</button>
+      </div>
+      <div class="opt-row">
+        <span style="font-size:12.5px;font-weight:700;color:var(--muted);">出词顺序：</span>
+        <button type="button" class="quick-pill active" data-order="seq">按课内顺序</button>
+        <button type="button" class="quick-pill" data-order="rand">随机乱序</button>
+      </div>
+
+      <button type="button" class="btn-primary" id="startBtn">开始投屏闪卡</button>
+    </div>
+
+    <!-- 右栏：词表预览 -->
+    <div class="preview-card">
+      <div class="panel-title" id="previewTitle">课表预览</div>
+      <div class="preview-list" id="previewList">
+        <div style="padding:18px;text-align:center;color:var(--muted);font-size:13px;">正在加载本课词汇预览…</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 2. 投屏闪卡页面 -->
+<section class="study-shell hidden" id="studyView">
+  <div class="toolbar">
+    <div class="tb-left">
+      <button type="button" class="tb-btn tb-hide-fs" id="backSetupBtn">← 选课</button>
+      <span class="deck-pill" id="deckLabel"></span>
+      <div id="compactRosterStudy"></div>
+    </div>
+    <div class="tb-mid">
+      <button type="button" class="tb-btn tb-hide-fs" id="dirToggleBtn"></button>
+      <button type="button" class="tb-btn tb-hide-fs" id="orderToggleBtn">顺序</button>
+      <button type="button" class="tb-btn" id="fsBtn">全屏 (F)</button>
+    </div>
+    <div class="tb-right">
+      <span class="deck-pill" id="progressText">0 / 0</span>
+      <span class="cnt-badge cnt-bad" id="cntBad">不会 0</span>
+      <span class="cnt-badge cnt-mid" id="cntMid">模糊 0</span>
+      <span class="cnt-badge cnt-ok" id="cntOk">会了 0</span>
+    </div>
+  </div>
+
+  <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+
+  <div class="stage" id="stageArea">
+    <div class="card-scene">
+      <div class="flip-card" id="flipCard" tabindex="0" role="button" aria-label="点击翻面查看答案">
+        <div class="card-face card-front">
+          <div class="front-word" id="frontWord"></div>
+          <div class="face-hint">点击卡片翻面 · 1不会 / 2模糊 / 3会了 / 空格下一张 / N点名</div>
+        </div>
+        <div class="card-face card-back" id="cardBack">
+          <div class="back-kanji" id="backKanji"></div>
+          <div class="back-kana-row">
+            <div class="back-kana" id="backKana"></div>
+            <div id="backPitch"></div>
+          </div>
+          <div class="back-pos" id="backPos"></div>
+          <div class="back-meaning" id="backMeaning"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="controls-col">
+      <button type="button" class="rate-btn btn-bad" id="btnBad">不会<small>快捷键 1</small></button>
+      <button type="button" class="rate-btn btn-mid" id="btnMid">模糊<small>快捷键 2</small></button>
+      <button type="button" class="rate-btn btn-ok" id="btnOk">会了<small>快捷键 3</small></button>
+      <button type="button" class="rate-btn btn-next" id="btnNext">下一个<small>空格 / →</small></button>
+      <button type="button" class="rate-btn btn-prev" id="btnPrev">上一个<small>←</small></button>
+    </div>
+  </div>
+
+  <div class="hidden" id="errorBox" style="margin:auto;text-align:center;">
+    <p id="errorText" style="margin-bottom:12px;font-size:16px;color:var(--muted);"></p>
+    <button type="button" class="btn-secondary" id="retryLoadBtn">重新加载</button>
+    <button type="button" class="btn-secondary" id="errBackBtn">返回选课</button>
+  </div>
+</section>
+
+<!-- 3. 结束统计页 -->
+<section class="done-wrap hidden" id="doneView">
+  <div class="done-card">
+    <h2 style="font-size:22px;font-weight:850;">本轮课堂闪卡结束</h2>
+    <p id="doneDeckSub" style="font-size:13.5px;color:var(--muted);margin-top:4px;"></p>
+    <div class="done-stats">
+      <div class="stat-box"><b id="sumOk" style="color:var(--green);">0</b><span>会了</span></div>
+      <div class="stat-box"><b id="sumMid" style="color:var(--amber);">0</b><span>模糊</span></div>
+      <div class="stat-box"><b id="sumBad" style="color:var(--red);">0</b><span>不会</span></div>
+      <div class="stat-box"><b id="sumSkip">0</b><span>跳过</span></div>
+    </div>
+
+    <div id="weakSection">
+      <h3 style="font-size:15px;font-weight:800;margin-bottom:6px;">需要巩固的单词（不会 / 模糊）</h3>
+      <div class="done-list" id="weakList"></div>
+    </div>
+
+    <div class="done-actions">
+      <button type="button" class="btn-primary" id="practiceWeakBtn">只练不会和模糊的</button>
+      <button type="button" class="btn-secondary" id="restartAllBtn" style="height:46px;">全部重来</button>
+      <button type="button" class="btn-secondary" id="doneBackBtn" style="height:46px;">返回选课</button>
+    </div>
+  </div>
+</section>
+
+<script>
+(function () {
+  const LESSON_STRUCTURE_VERSION = 'v4';
+  const RECENT_KEY = 'tangogo_classroom_recent_v1';
+  const UNIT_SIZE_BY_GRADE = {
+    jlpt_n3: 10, jlpt_n2: 10, jlpt_n1: 10,
+    jlpt_n5: 5, jlpt_n4: 5,
+    pep_jr_7: 3, pep_jr_8: 3, pep_jr_9: 3,
+    std_beg_1: 4, std_beg_2: 4,
+    std_int_1: 4, std_int_2: 4,
+    pep_sr_elec: 4,
+    newera_1: 6, newera_2: 6
+  };
+  const DEFAULT_UNIT_SIZE = 5;
+
+  function makeLessons(prefix, count, startNo = 1) {
+    return Array.from({ length: count }, (_, i) => ({
+      id: `${prefix}_l${i + 1}`,
+      name: `第${startNo + i}课`
+    }));
+  }
+
+  const CURRICULUM = [
+    { id: 'std_beg', name: '新版标准日本语初级', children: [
+      { id: 'std_beg_1', name: '初级上册', lessons: makeLessons('std_beg_1', 24) },
+      { id: 'std_beg_2', name: '初级下册', lessons: makeLessons('std_beg_2', 24, 25) }
+    ]},
+    { id: 'std_int', name: '新版标准日本语中级', children: [
+      { id: 'std_int_1', name: '中级上册', lessons: makeLessons('std_int_1', 16) },
+      { id: 'std_int_2', name: '中级下册', lessons: makeLessons('std_int_2', 16, 17) }
+    ]},
+    { id: 'pep_jr', name: '人教版初中日语（新）', children: [
+      { id: 'pep_jr_7', name: '七年级', lessons: [
+        { id: 'pep_jr_7_intro1', name: '入门单元 第1课' },
+        { id: 'pep_jr_7_intro2', name: '入门单元 第2课' },
+        { id: 'pep_jr_7_intro3', name: '入门单元 第3课' },
+        ...makeLessons('pep_jr_7', 12)
+      ]},
+      { id: 'pep_jr_8', name: '八年级', lessons: makeLessons('pep_jr_8', 12) },
+      { id: 'pep_jr_9', name: '九年级', lessons: makeLessons('pep_jr_9', 12) }
+    ]},
+    { id: 'pep_sr', name: '人教版高中日语', children: [
+      { id: 'pep_sr_req', name: '必修', isVirtual: true, parts: [
+        { id: 'pep_sr_b1', name: '必修一', lessons: makeLessons('pep_sr_b1', 4) },
+        { id: 'pep_sr_b2', name: '必修二', lessons: makeLessons('pep_sr_b2', 4, 5) },
+        { id: 'pep_sr_b3', name: '必修三', lessons: makeLessons('pep_sr_b3', 4, 9) }
+      ]},
+      { id: 'pep_sr_elec', name: '选择性必修', isVirtual: true, parts: [
+        { id: 'pep_sr_e1', name: '选择性必修一', lessons: makeLessons('pep_sr_e1', 8) },
+        { id: 'pep_sr_e2', name: '选择性必修二', lessons: makeLessons('pep_sr_e2', 8, 9) }
+      ]}
+    ]},
+    { id: 'newera', name: '新时代大学日语', children: [
+      { id: 'newera_1', name: '第1册', lessons: makeLessons('newera_1', 16, 3) },
+      { id: 'newera_2', name: '第2册', lessons: makeLessons('newera_2', 18) }
+    ]},
+    { id: 'jlpt', name: 'JLPT', children: [
+      { id: 'jlpt_n5', name: 'N5', lessons: makeLessons('jlpt_n5', 25) },
+      { id: 'jlpt_n4', name: 'N4', lessons: makeLessons('jlpt_n4', 23) },
+      { id: 'jlpt_n3', name: 'N3', lessons: makeLessons('jlpt_n3', 31) },
+      { id: 'jlpt_n2', name: 'N2', lessons: makeLessons('jlpt_n2', 37) },
+      { id: 'jlpt_n1', name: 'N1', lessons: makeLessons('jlpt_n1', 61) }
+    ]}
+  ];
+
+  const sbClient = window.TangogoFSRS ? TangogoFSRS.getSbClient() : null;
+  const countsCache = {};
+  const previewMemCache = {};
+
+  function getSnapshotCounts(bId, gId) {
+    const snap = window.TANGOGO_LESSON_COUNTS_SNAPSHOT;
+    if (!snap || snap.structureVersion !== LESSON_STRUCTURE_VERSION || !snap.counts) return null;
+    return snap.counts[`${bId}|${gId}`] || null;
+  }
+
+  async function fetchGradeCounts(bId, gId) {
+    const key = `${bId}|${gId}`;
+    if (countsCache[key]) return countsCache[key];
+    const snap = getSnapshotCounts(bId, gId);
+    if (snap) { countsCache[key] = snap; return snap; }
+    if (!sbClient) return {};
+    try {
+      const { data, error } = await sbClient.rpc('get_lesson_counts', { p_book: bId, p_grade: gId });
+      if (!error && Array.isArray(data)) {
+        const m = {};
+        data.forEach(r => { if (r && r.lesson_id) m[r.lesson_id] = Number(r.word_count || 0); });
+        countsCache[key] = m;
+        return m;
+      }
+    } catch (e) {}
+    return {};
+  }
+
+  function parseLessonDisplayNum(lesson) {
+    const m = /(\d+)/.exec(lesson.name || '');
+    return m ? parseInt(m[1], 10) : Number.MAX_SAFE_INTEGER;
+  }
+
+  function getUnitGroupsForGrade(book, grade) {
+    if (grade.isVirtual && Array.isArray(grade.parts)) {
+      return grade.parts.map((part, idx) => {
+        const first = parseLessonDisplayNum(part.lessons[0]);
+        const last = parseLessonDisplayNum(part.lessons[part.lessons.length - 1]);
+        return {
+          index: idx,
+          label: `${part.name} · 第 ${first}–${last} 课`,
+          lessons: part.lessons.map(l => ({ ...l, realGradeId: part.id }))
+        };
+      });
+    }
+    const unitSize = UNIT_SIZE_BY_GRADE[grade.id] || DEFAULT_UNIT_SIZE;
+    const groups = [];
+    for (let i = 0; i < grade.lessons.length; i += unitSize) {
+      const chunk = grade.lessons.slice(i, i + unitSize).map(l => ({ ...l, realGradeId: grade.id }));
+      const first = parseLessonDisplayNum(chunk[0]);
+      const last = parseLessonDisplayNum(chunk[chunk.length - 1]);
+      const range = first === last ? `第 ${first} 课` : `第 ${first}–${last} 课`;
+      groups.push({ index: groups.length, label: `单元 ${groups.length + 1} · ${range}`, lessons: chunk });
+    }
+    return groups;
+  }
+
+  const bookSel = document.getElementById('bookSelect');
+  const gradeSel = document.getElementById('gradeSelect');
+  const unitSel = document.getElementById('unitSelect');
+  const lessonSel = document.getElementById('lessonSelect');
+
+  let currentGroups = [];
+  let selectedDir = 'kanji2kana';
+  let isShuffled = false;
+  let previewWords = [];
+  let originalWords = [];
+  let deckWords = [];
+  let deckIndex = 0;
+  let isFlipped = false;
+  let ratings = {};
+  let currentSelection = null;
+
+  // Recent 3 selections
+  function loadRecent() {
+    try {
+      const arr = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
+      return Array.isArray(arr) ? arr.slice(0, 3) : [];
+    } catch (e) { return []; }
+  }
+  function saveRecent(item) {
+    try {
+      const list = loadRecent().filter(x => !(x.bookId === item.bookId && x.gradeId === item.gradeId && x.lessonId === item.lessonId));
+      list.unshift(item);
+      localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, 3)));
+      renderRecent();
+    } catch (e) {}
+  }
+  function renderRecent() {
+    const row = document.getElementById('recentRow');
+    const list = loadRecent();
+    if (list.length === 0) { row.classList.add('hidden'); return; }
+    row.classList.remove('hidden');
+    row.innerHTML = '<span style="font-size:12px;font-weight:700;color:var(--muted);">最近使用：</span>' +
+      list.map((r, i) => `<button type="button" class="quick-pill" data-recent="${i}">${r.label}</button>`).join('');
+  }
+
+  async function selectTarget(bookId, gradeId, lessonId) {
+    bookSel.value = bookId;
+    await onBookChange(gradeId, lessonId);
+  }
+
+  function populateBooks() {
+    bookSel.innerHTML = CURRICULUM.map(b => `<option value="${b.id}">${b.name}</option>`).join('');
+    renderRecent();
+    onBookChange();
+  }
+
+  async function onBookChange(targetGradeId, targetLessonId) {
+    const book = CURRICULUM.find(b => b.id === bookSel.value) || CURRICULUM[0];
+    gradeSel.innerHTML = book.children.map(g => `<option value="${g.id}">${g.name}</option>`).join('');
+    if (targetGradeId && book.children.some(g => g.id === targetGradeId)) gradeSel.value = targetGradeId;
+    document.querySelectorAll('.quick-pill[data-qbook]').forEach(p => {
+      const match = p.dataset.qbook === book.id && (!p.dataset.qgrade || p.dataset.qgrade === gradeSel.value);
+      p.classList.toggle('active', match);
+    });
+    await onGradeChange(targetLessonId);
+  }
+
+  async function onGradeChange(targetLessonId) {
+    const book = CURRICULUM.find(b => b.id === bookSel.value);
+    const grade = book.children.find(g => g.id === gradeSel.value) || book.children[0];
+    currentGroups = getUnitGroupsForGrade(book, grade);
+    unitSel.innerHTML = currentGroups.map(u => `<option value="${u.index}">${u.label}</option>`).join('');
+    if (targetLessonId) {
+      const foundUnit = currentGroups.find(u => u.lessons.some(l => l.id === targetLessonId));
+      if (foundUnit) unitSel.value = foundUnit.index;
+    }
+    await onUnitChange(targetLessonId);
+  }
+
+  async function onUnitChange(targetLessonId) {
+    const book = CURRICULUM.find(b => b.id === bookSel.value);
+    const grade = book.children.find(g => g.id === gradeSel.value) || book.children[0];
+    const unit = currentGroups[Number(unitSel.value)] || currentGroups[0];
+    const allRealGrades = grade.isVirtual ? grade.parts.map(p => p.id) : [grade.id];
+    const mergedCounts = {};
+    let gradeTotal = 0;
+    for (const gid of allRealGrades) {
+      const m = await fetchGradeCounts(book.id, gid);
+      Object.assign(mergedCounts, m);
+      Object.values(m).forEach(v => { gradeTotal += Number(v || 0); });
+    }
+    document.getElementById('statGrade').textContent = gradeTotal;
+    lessonSel.innerHTML = unit.lessons.map(l => {
+      const cnt = mergedCounts[l.id];
+      const suffix = typeof cnt === 'number' ? ` (${cnt}词)` : '';
+      return `<option value="${l.id}" data-rgrade="${l.realGradeId}">${l.name}${suffix}</option>`;
+    }).join('');
+    if (targetLessonId && unit.lessons.some(l => l.id === targetLessonId)) lessonSel.value = targetLessonId;
+    await onLessonChange();
+  }
+
+  async function fetchWords(bookId, realGradeId, lessonId) {
+    const cacheKey = `${bookId}|${realGradeId}|${lessonId}`;
+    if (previewMemCache[cacheKey]) return previewMemCache[cacheKey];
+    let words = window.TangogoLessonCache
+      ? TangogoLessonCache.getCached(bookId, realGradeId, lessonId, LESSON_STRUCTURE_VERSION)
+      : null;
+    if (!words && sbClient) {
+      const { data, error } = await sbClient
+        .from('words')
+        .select('id,book_id,grade_id,lesson_id,kanji,kana,pitch,pos,meaning')
+        .eq('book_id', bookId)
+        .eq('grade_id', realGradeId)
+        .eq('lesson_id', lessonId)
+        .order('sort_order', { ascending: true })
+        .order('id', { ascending: true });
+      if (error) throw error;
+      words = data || [];
+      if (words.length > 0 && window.TangogoLessonCache) {
+        TangogoLessonCache.setCached(bookId, realGradeId, lessonId, words, LESSON_STRUCTURE_VERSION);
+      }
+    }
+    previewMemCache[cacheKey] = words || [];
+    return previewMemCache[cacheKey];
+  }
+
+  async function onLessonChange() {
+    const opt = lessonSel.options[lessonSel.selectedIndex];
+    if (!opt) return;
+    const bookId = bookSel.value;
+    const realGradeId = opt.dataset.rgrade;
+    const lessonId = opt.value;
+    const lessonName = opt.textContent.replace(/\s*\(\d+词\)$/, '');
+    const listEl = document.getElementById('previewList');
+    document.getElementById('previewTitle').textContent = `${lessonName} · 加载中…`;
+    listEl.innerHTML = '<div style="padding:18px;text-align:center;color:var(--muted);font-size:13px;">正在加载课表预览…</div>';
+    try {
+      const words = await fetchWords(bookId, realGradeId, lessonId);
+      previewWords = words;
+      document.getElementById('statLesson').textContent = words.length;
+      document.getElementById('previewTitle').textContent = `${lessonName}，${words.length} 个词`;
+      if (words.length === 0) {
+        listEl.innerHTML = '<div style="padding:18px;text-align:center;color:var(--muted);font-size:13px;">该课暂无已发布单词</div>';
+      } else {
+        listEl.innerHTML = words.map(w => {
+          const kj = (w.kanji || '').trim();
+          const kn = (w.kana || '').trim();
+          const showKj = kj && kj !== kn ? kj : '—';
+          return `<div class="preview-row"><strong>${showKj}</strong><span>${kn}</span><span style="color:var(--muted);">${w.meaning || ''}</span></div>`;
+        }).join('');
+      }
+    } catch (e) {
+      previewWords = [];
+      document.getElementById('previewTitle').textContent = `${lessonName} · 预览加载失败`;
+      listEl.innerHTML = '<div style="padding:18px;text-align:center;color:var(--red);font-size:13px;">加载失败，请检查网络后重试</div>';
+    }
+  }
+
+  bookSel.addEventListener('change', () => onBookChange());
+  gradeSel.addEventListener('change', () => onGradeChange());
+  unitSel.addEventListener('change', () => onUnitChange());
+  lessonSel.addEventListener('change', onLessonChange);
+
+  document.querySelectorAll('.quick-pill[data-qbook]').forEach(btn => {
+    btn.addEventListener('click', () => selectTarget(btn.dataset.qbook, btn.dataset.qgrade));
+  });
+  document.getElementById('recentRow').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-recent]');
+    if (!btn) return;
+    const item = loadRecent()[Number(btn.dataset.recent)];
+    if (item) selectTarget(item.bookId, item.gradeId, item.lessonId);
+  });
+  document.querySelectorAll('[data-dir]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      selectedDir = btn.dataset.dir;
+      document.querySelectorAll('[data-dir]').forEach(b => b.classList.toggle('active', b === btn));
+    });
+  });
+  document.querySelectorAll('[data-order]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      isShuffled = btn.dataset.order === 'rand';
+      document.querySelectorAll('[data-order]').forEach(b => b.classList.toggle('active', b === btn));
+    });
+  });
+
+  function showView(name) {
+    document.getElementById('setupView').classList.toggle('hidden', name !== 'setup');
+    document.getElementById('studyView').classList.toggle('hidden', name !== 'study');
+    document.getElementById('doneView').classList.toggle('hidden', name !== 'done');
+  }
+
+  function shuffleArray(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  function startDeck(words) {
+    deckWords = isShuffled ? shuffleArray(words) : words.slice();
+    deckIndex = 0;
+    ratings = {};
+    showView('study');
+    document.getElementById('stageArea').classList.remove('hidden');
+    document.getElementById('errorBox').classList.add('hidden');
+    document.getElementById('deckLabel').textContent = `${currentSelection.bookName} · ${currentSelection.gradeName} · ${currentSelection.lessonName}`;
+    updateToolbarButtons();
+    renderCurrentCard(true);
+  }
+
+  function updateToolbarButtons() {
+    document.getElementById('dirToggleBtn').textContent =
+      selectedDir === 'kanji2kana' ? '方向：汉字 → 假名+意思' : '方向：假名 → 汉字+意思';
+    document.getElementById('orderToggleBtn').textContent = isShuffled ? '顺序：乱序' : '顺序：顺序';
+    document.getElementById('orderToggleBtn').classList.toggle('active', isShuffled);
+  }
+
+  function updateCounters() {
+    let bad = 0, mid = 0, ok = 0;
+    Object.values(ratings).forEach(v => {
+      if (v === 'bad') bad++;
+      else if (v === 'mid') mid++;
+      else if (v === 'ok') ok++;
+    });
+    document.getElementById('cntBad').textContent = `不会 ${bad}`;
+    document.getElementById('cntMid').textContent = `模糊 ${mid}`;
+    document.getElementById('cntOk').textContent = `会了 ${ok}`;
+    document.getElementById('progressText').textContent = `${deckIndex + 1} / ${deckWords.length}`;
+    document.getElementById('progressFill').style.width = `${((deckIndex + 1) / deckWords.length) * 100}%`;
+  }
+
+  function renderCurrentCard(instantReset = false) {
+    const w = deckWords[deckIndex];
+    if (!w) return;
+    const flipEl = document.getElementById('flipCard');
+    const backEl = document.getElementById('cardBack');
+
+    if (instantReset) {
+      flipEl.classList.add('no-transition');
+      backEl.classList.add('hidden');
+    }
+    isFlipped = false;
+    flipEl.classList.remove('flipped');
+
+    const kanji = (w.kanji || '').trim();
+    const kana = (w.kana || '').trim();
+    const hasKanji = kanji !== '' && kanji !== kana;
+
+    document.getElementById('frontWord').textContent = selectedDir === 'kanji2kana'
+      ? (hasKanji ? kanji : (kana || '——'))
+      : (kana || kanji || '——');
+
+    const backKanjiEl = document.getElementById('backKanji');
+    if (hasKanji) {
+      backKanjiEl.textContent = kanji;
+      backKanjiEl.classList.remove('hidden');
+    } else {
+      backKanjiEl.textContent = '';
+      backKanjiEl.classList.add('hidden');
+    }
+    document.getElementById('backKana').textContent = kana;
+
+    const pitchEl = document.getElementById('backPitch');
+    pitchEl.innerHTML = '';
+    if (w.pitch && window.TangogoPitchAccent) {
+      TangogoPitchAccent.mountPitchComponent(pitchEl, kana, w.pitch);
+    }
+
+    const posEl = document.getElementById('backPos');
+    if (w.pos) {
+      posEl.textContent = w.pos;
+      posEl.classList.remove('hidden');
+    } else {
+      posEl.classList.add('hidden');
+    }
+
+    const meaning = (w.meaning || '').trim() || '（暂无释义）';
+    const mEl = document.getElementById('backMeaning');
+    mEl.textContent = meaning;
+    mEl.classList.remove('len-md', 'len-lg');
+    if (meaning.length > 32) mEl.classList.add('len-lg');
+    else if (meaning.length > 16) mEl.classList.add('len-md');
+
+    if (instantReset) {
+      void flipEl.offsetWidth;
+      flipEl.classList.remove('no-transition');
+      backEl.classList.remove('hidden');
+    }
+
+    const alreadyRated = Boolean(ratings[deckIndex] && ratings[deckIndex] !== 'skip');
+    setRateButtonsDisabled(alreadyRated);
+    updateCounters();
+  }
+
+  function setRateButtonsDisabled(disabled) {
+    document.getElementById('btnBad').disabled = disabled;
+    document.getElementById('btnMid').disabled = disabled;
+    document.getElementById('btnOk').disabled = disabled;
+  }
+
+  function flipCard(recordType) {
+    if (recordType && !isFlipped) {
+      ratings[deckIndex] = recordType;
+      setRateButtonsDisabled(true);
+      updateCounters();
+    }
+    isFlipped = !isFlipped || Boolean(recordType);
+    document.getElementById('flipCard').classList.toggle('flipped', isFlipped);
+    if (isFlipped && !recordType) setRateButtonsDisabled(true);
+  }
+
+  function nextCard() {
+    if (!isFlipped && !ratings[deckIndex]) ratings[deckIndex] = 'skip';
+    if (deckIndex + 1 < deckWords.length) {
+      deckIndex++;
+      renderCurrentCard(true);
+    } else {
+      showCompletion();
+    }
+  }
+
+  function prevCard() {
+    if (deckIndex > 0) {
+      deckIndex--;
+      renderCurrentCard(true);
+    }
+  }
+
+  function showCompletion() {
+    let ok = 0, mid = 0, bad = 0, skip = 0;
+    const weak = [];
+    deckWords.forEach((w, idx) => {
+      const r = ratings[idx] || 'skip';
+      if (r === 'ok') ok++;
+      else if (r === 'mid') { mid++; weak.push({ w, r: '模糊' }); }
+      else if (r === 'bad') { bad++; weak.push({ w, r: '不会' }); }
+      else skip++;
+    });
+    document.getElementById('doneDeckSub').textContent = `${currentSelection.bookName} · ${currentSelection.gradeName} · ${currentSelection.lessonName}（共 ${deckWords.length} 词）`;
+    document.getElementById('sumOk').textContent = ok;
+    document.getElementById('sumMid').textContent = mid;
+    document.getElementById('sumBad').textContent = bad;
+    document.getElementById('sumSkip').textContent = skip;
+
+    const listEl = document.getElementById('weakList');
+    const secEl = document.getElementById('weakSection');
+    const practiceBtn = document.getElementById('practiceWeakBtn');
+    if (weak.length === 0) {
+      secEl.classList.add('hidden');
+      practiceBtn.disabled = true;
+      practiceBtn.style.opacity = '.5';
+    } else {
+      secEl.classList.remove('hidden');
+      practiceBtn.disabled = false;
+      practiceBtn.style.opacity = '1';
+      listEl.innerHTML = weak.map(({ w, r }) => (
+        `<div class="done-item"><span class="cnt-badge ${r === '不会' ? 'cnt-bad' : 'cnt-mid'}">${r}</span><strong>${w.kanji || w.kana}</strong><span>${w.kanji && w.kanji !== w.kana ? w.kana : ''}</span><span style="color:var(--muted);">${w.meaning || ''}</span></div>`
+      )).join('');
+    }
+    showView('done');
+  }
+
+  async function launchSelected() {
+    const book = CURRICULUM.find(b => b.id === bookSel.value);
+    const grade = book.children.find(g => g.id === gradeSel.value);
+    const opt = lessonSel.options[lessonSel.selectedIndex];
+    if (!opt) return;
+    const lessonName = opt.textContent.replace(/\s*\(\d+词\)$/, '');
+    currentSelection = {
+      bookId: book.id,
+      bookName: book.name,
+      gradeId: grade.id,
+      gradeName: grade.name,
+      realGradeId: opt.dataset.rgrade,
+      lessonId: opt.value,
+      lessonName
+    };
+    saveRecent({
+      bookId: book.id,
+      gradeId: grade.id,
+      lessonId: opt.value,
+      label: `${grade.name} · ${lessonName}`
+    });
+
+    try {
+      const words = previewWords.length > 0 ? previewWords : await fetchWords(book.id, opt.dataset.rgrade, opt.value);
+      if (!words || words.length === 0) {
+        showView('study');
+        document.getElementById('stageArea').classList.add('hidden');
+        document.getElementById('errorBox').classList.remove('hidden');
+        document.getElementById('errorText').textContent = '这一课暂无已发布的单词，请更换其他课次或稍后重试。';
+        return;
+      }
+      originalWords = words.slice();
+      startDeck(originalWords);
+    } catch (e) {
+      showView('study');
+      document.getElementById('stageArea').classList.add('hidden');
+      document.getElementById('errorBox').classList.remove('hidden');
+      document.getElementById('errorText').textContent = '词库加载失败：' + (e.message || '请检查网络后重试');
+    }
+  }
+
+  document.getElementById('startBtn').addEventListener('click', launchSelected);
+  document.getElementById('flipCard').addEventListener('click', () => flipCard(null));
+  document.getElementById('btnBad').addEventListener('click', () => flipCard('bad'));
+  document.getElementById('btnMid').addEventListener('click', () => flipCard('mid'));
+  document.getElementById('btnOk').addEventListener('click', () => flipCard('ok'));
+  document.getElementById('btnNext').addEventListener('click', nextCard);
+  document.getElementById('btnPrev').addEventListener('click', prevCard);
+
+  document.getElementById('dirToggleBtn').addEventListener('click', () => {
+    selectedDir = selectedDir === 'kanji2kana' ? 'kana2kanji' : 'kanji2kana';
+    updateToolbarButtons();
+    renderCurrentCard(true);
+  });
+  document.getElementById('orderToggleBtn').addEventListener('click', () => {
+    isShuffled = !isShuffled;
+    startDeck(originalWords);
+  });
+
+  function toggleFullscreen() {
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+    else document.exitFullscreen?.().catch(() => {});
+  }
+  document.getElementById('fsBtn').addEventListener('click', toggleFullscreen);
+  document.addEventListener('fullscreenchange', () => {
+    const isFs = Boolean(document.fullscreenElement);
+    document.body.classList.toggle('is-fullscreen', isFs);
+    document.getElementById('fsBtn').textContent = isFs ? '退出全屏 (F)' : '全屏 (F)';
+  });
+
+  document.getElementById('backSetupBtn').addEventListener('click', () => showView('setup'));
+  document.getElementById('errBackBtn').addEventListener('click', () => showView('setup'));
+  document.getElementById('doneBackBtn').addEventListener('click', () => showView('setup'));
+  document.getElementById('retryLoadBtn').addEventListener('click', launchSelected);
+  document.getElementById('restartAllBtn').addEventListener('click', () => startDeck(originalWords));
+  document.getElementById('practiceWeakBtn').addEventListener('click', () => {
+    const weakWords = deckWords.filter((_, idx) => ratings[idx] === 'bad' || ratings[idx] === 'mid');
+    if (weakWords.length > 0) startDeck(weakWords);
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+    if (e.key === 'n' || e.key === 'N') {
+      e.preventDefault();
+      const targetBtn = document.getElementById('studyView').classList.contains('hidden')
+        ? document.querySelector('#compactRosterSetup [data-rwc="next"]')
+        : document.querySelector('#compactRosterStudy [data-rwc="next"]');
+      if (targetBtn && !targetBtn.disabled) targetBtn.click();
+      return;
+    }
+    if (document.getElementById('studyView').classList.contains('hidden')) return;
+    if (e.key === '1' && !document.getElementById('btnBad').disabled) flipCard('bad');
+    else if (e.key === '2' && !document.getElementById('btnMid').disabled) flipCard('mid');
+    else if (e.key === '3' && !document.getElementById('btnOk').disabled) flipCard('ok');
+    else if (e.key === ' ' || e.key === 'ArrowRight') { e.preventDefault(); nextCard(); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); prevCard(); }
+    else if (e.key === 'f' || e.key === 'F') toggleFullscreen();
+  });
+
+  document.getElementById('themeBtn').addEventListener('click', () => {
+    const cur = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+    const next = cur === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    try { localStorage.setItem('kana-theme', next); } catch (e) {}
+  });
+
+  TangogoRosterWidget.mountCompact(document.getElementById('compactRosterSetup'), { pickerHref: './picker.html' });
+  TangogoRosterWidget.mountCompact(document.getElementById('compactRosterStudy'), { pickerHref: './picker.html' });
+  populateBooks();
+})();
+</script>
+</body>
+</html>
