@@ -37,6 +37,7 @@
     --logo-accent: #df684f;
     --tg-flash-bg: #e8f0ef; --tg-flash-border: #a9c9c5; --tg-flash-icon-bg: #f4f8f7; --tg-flash-icon: #2f5d62; --tg-flash-title: #1f3a3d; --tg-flash-sub: #4b6466;
     --tg-picker-bg: #f4e8de; --tg-picker-border: #e7d5c6; --tg-picker-icon-bg: #faf4ef; --tg-picker-icon: #b4553a; --tg-picker-title: #5c2a1b; --tg-picker-sub: #7a5546;
+    --tg-hw-bg: #ececf5; --tg-hw-border: #c5c7e2; --tg-hw-icon-bg: #f5f6fb; --tg-hw-icon: #454b8c; --tg-hw-title: #282d5e; --tg-hw-sub: #545982;
   }
   :root[data-theme="dark"] {
     --bg: #121210;
@@ -55,6 +56,7 @@
     --logo-accent: #e87a64;
     --tg-flash-bg: #182423; --tg-flash-border: #2c4745; --tg-flash-icon-bg: #203130; --tg-flash-icon: #74a9ae; --tg-flash-title: #e3f0ef; --tg-flash-sub: #9cb8b6;
     --tg-picker-bg: #261e19; --tg-picker-border: #47362b; --tg-picker-icon-bg: #332720; --tg-picker-icon: #e08b72; --tg-picker-title: #f5e6de; --tg-picker-sub: #bca195;
+    --tg-hw-bg: #1d1e2b; --tg-hw-border: #333754; --tg-hw-icon-bg: #26293d; --tg-hw-icon: #969ee6; --tg-hw-title: #e6e8fa; --tg-hw-sub: #a6abd4;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
@@ -113,6 +115,10 @@
   .tool-card.tc-picker .tool-icon { background: var(--tg-picker-icon-bg); color: var(--tg-picker-icon); }
   .tool-card.tc-picker h2 { color: var(--tg-picker-title); }
   .tool-card.tc-picker p { color: var(--tg-picker-sub); }
+  .tool-card.tc-hw { background: var(--tg-hw-bg); border-color: var(--tg-hw-border); }
+  .tool-card.tc-hw .tool-icon { background: var(--tg-hw-icon-bg); color: var(--tg-hw-icon); }
+  .tool-card.tc-hw h2 { color: var(--tg-hw-title); }
+  .tool-card.tc-hw p { color: var(--tg-hw-sub); }
   .tool-icon { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; margin-bottom: 14px; }
   .tool-icon svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
   .tool-card h2 { font-size: 19px; font-weight: 800; margin-bottom: 6px; }
@@ -162,6 +168,15 @@
       desc: '全屏点名与多班级名单管理。支持自动去除序号、Excel/CSV 导入、缺席标记与顺序/随机点名。',
       cta: '打开随机点名 →',
       icon: '<svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg>'
+    },
+    {
+      id: 'homework-teacher',
+      cls: 'tc-hw',
+      href: '../homework/teacher.html',
+      title: '班级打卡（老师）',
+      desc: '管理云端班级名单、按词书课次布置四选一打卡作业，查看提交进度、错词统计与逐题详情。',
+      cta: '打开老师后台 →',
+      icon: '<svg viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>'
     }
   ];
 
