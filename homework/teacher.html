@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>班级打卡（老师）· Tangogo</title>
+<link rel="icon" type="image/png" sizes="32x32" href="../favicon-32.png?v=4">
+<link rel="apple-touch-icon" sizes="192x192" href="../favicon-192.png?v=4">
+<meta name="color-scheme" content="light dark">
+<link rel="dns-prefetch" href="https://zbfjbtzvnhmfzyvooact.supabase.co">
+<link rel="preconnect" href="https://zbfjbtzvnhmfzyvooact.supabase.co" crossorigin>
+<script src="/vendor/supabase-js.umd.js?v=2.119.2"></script>
+<script>
+  if (!window.supabase) {
+    document.write('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"><\/script>');
+  }
+</script>
+<script src="../supabase-resilient-fetch.js"></script>
+<script src="../lesson-counts-snapshot.js"></script>
+<script src="../classroom/roster.js"></script>
+<script>
+  (function () {
+    var t = null;
+    try { t = localStorage.getItem('kana-theme'); } catch (e) {}
+    if (!t) t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', t);
+  })();
+</script>
+<link rel="stylesheet" href="./teacher.css">
+</head>
+<body>
+<header class="header">
+  <div class="header-inner">
+    <a class="logo" href="../index.html">Tango<span>go</span></a>
+    <nav class="nav" aria-label="主导航">
+      <a href="../index.html">首页</a>
+      <a href="../classroom/index.html">课堂工具</a>
+      <a href="./teacher.html" class="active">班级打卡（老师）</a>
+    </nav>
+    <div class="header-right">
+      <span class="plan-pill hidden" id="planPill"></span>
+      <button class="icon-btn" id="themeBtn" type="button" aria-label="切换深浅主题">
+        <svg class="moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
+        <svg class="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="card gate-card" id="authGate">
+    <h2 id="gateTitle">正在验证教师登录状态…</h2>
+    <p id="gateDesc">请稍候，正在连接云端服务。</p>
+    <div id="gateActions" class="row" style="justify-content:center"></div>
+  </section>
+
+  <div id="teacherApp" class="hidden">
+    <div class="tabs" role="tablist">
+      <button class="tab-btn active" type="button" data-tab="classes">班级与名单</button>
+      <button class="tab-btn" type="button" data-tab="assign">布置作业</button>
+      <button class="tab-btn" type="button" data-tab="results">作业列表与统计</button>
+    </div>
+
+    <!-- Tab 1: 班级与名单 -->
+    <section id="tabClasses" class="grid-2">
+      <div class="card">
+        <div class="section-title">
+          <span>我的班级</span>
+          <span class="muted small" id="classQuotaHint"></span>
+        </div>
+        <div class="row">
+          <input class="input" id="newClassName" type="text" maxlength="80" placeholder="输入新班级名（如：高一1班）" style="flex:1">
+          <button class="btn btn-primary" id="createClassBtn" type="button">新建</button>
+        </div>
+        <div class="class-list" id="classList"></div>
+      </div>
+
+      <div class="card">
+        <div class="section-title">
+          <span id="selectedClassTitle">请选择或新建班级</span>
+          <span class="muted small" id="studentQuotaHint"></span>
+        </div>
+
+        <div id="classDetailArea" class="hidden">
+          <div class="field">
+            <label for="pasteRosterInput">批量添加学生（支持换行、逗号、Excel/CSV 粘贴，自动去除学号与序号）</label>
+            <textarea class="textarea" id="pasteRosterInput" placeholder="例如：&#10;1. 张三&#10;2. 李四&#10;或直接从 Excel 复制姓名列粘贴"></textarea>
+            <div class="row" style="margin-top:8px">
+              <button class="btn btn-primary btn-sm" id="previewImportBtn" type="button">预览清洗结果</button>
+              <button class="btn btn-sm" id="importLocalRosterBtn" type="button">从本机点名名单导入</button>
+            </div>
+          </div>
+
+          <div id="importPreviewBox" class="preview-box hidden">
+            <div class="row-between" style="margin-bottom:8px">
+              <strong class="small" id="importPreviewSummary"></strong>
+              <div class="row">
+                <button class="btn btn-sm" id="cancelImportBtn" type="button">取消</button>
+                <button class="btn btn-primary btn-sm" id="confirmImportBtn" type="button">确认导入</button>
+              </div>
+            </div>
+            <div id="importPreviewList"></div>
+          </div>
+
+          <div style="margin-top:16px">
+            <div class="row-between">
+              <strong>在班学生（<span id="activeStudentCount">0</span>）</strong>
+              <span class="muted small">停用不会删除历史成绩</span>
+            </div>
+            <div class="student-list" id="activeStudentList"></div>
+          </div>
+
+          <div style="margin-top:18px" id="inactiveSection" class="hidden">
+            <div class="row-between">
+              <strong class="muted">已停用学生（<span id="inactiveStudentCount">0</span>）</strong>
+            </div>
+            <div class="student-list" id="inactiveStudentList"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 2: 布置作业 -->
+    <section id="tabAssign" class="hidden">
+      <div class="grid-scope">
+        <div class="card">
+          <div class="section-title">1. 选择范围与设置</div>
+          <div class="field">
+            <label for="assignClassSelect">布置给哪个班级</label>
+            <select class="select" id="assignClassSelect"></select>
+          </div>
+          <div class="field">
+            <label for="assignTitleInput">作业标题</label>
+            <input class="input" id="assignTitleInput" type="text" maxlength="120" placeholder="例如：新标日第5课打卡">
+          </div>
+
+          <div class="row">
+            <div class="field" style="flex:1;min-width:140px">
+              <label for="scopeBookSelect">词书</label>
+              <select class="select" id="scopeBookSelect"></select>
+            </div>
+            <div class="field" style="flex:1;min-width:140px">
+              <label for="scopeGradeSelect">年级 / 分册</label>
+              <select class="select" id="scopeGradeSelect"></select>
+            </div>
+          </div>
+
+          <div class="field hidden" id="virtualPartField">
+            <label for="scopePartSelect">分册（数据库按分册出题）</label>
+            <select class="select" id="scopePartSelect"></select>
+          </div>
+
+          <div class="field">
+            <div class="row-between" style="margin-bottom:5px">
+              <label style="margin:0">选择课次（不选则从整册抽题）</label>
+              <div class="row">
+                <select class="select" id="scopeUnitSelect" style="width:auto;padding:4px 8px;font-size:12.5px"></select>
+                <button class="btn btn-sm" id="selectUnitLessonsBtn" type="button">全选本单元</button>
+                <button class="btn btn-sm" id="clearLessonsBtn" type="button">清空</button>
+              </div>
+            </div>
+            <div class="lesson-checks" id="lessonCheckboxes"></div>
+          </div>
+
+          <div class="row">
+            <div class="field" style="flex:1;min-width:120px">
+              <label for="assignCountInput">题数（1–100）</label>
+              <input class="input" id="assignCountInput" type="number" min="1" max="100" value="20">
+            </div>
+            <div class="field" style="flex:1;min-width:140px">
+              <label for="assignRatioSelect">日译中比例</label>
+              <select class="select" id="assignRatioSelect">
+                <option value="1">100% 日译中</option>
+                <option value="0.75">75% 日译中 / 25% 中译日</option>
+                <option value="0.5" selected>50% 日译中 / 50% 中译日（默认）</option>
+                <option value="0.25">25% 日译中 / 75% 中译日</option>
+                <option value="0">100% 中译日</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="row">
+            <div class="field" style="flex:1;min-width:190px">
+              <label for="assignDeadlineInput">截止时间（北京时间）</label>
+              <input class="input" id="assignDeadlineInput" type="datetime-local">
+            </div>
+            <div class="field" style="flex:1;min-width:140px">
+              <label for="assignAttemptSelect">可交次数</label>
+              <select class="select" id="assignAttemptSelect">
+                <option value="once" selected>仅限 1 次（默认）</option>
+                <option value="best_of">允许重做取最高分（最多 5 次）</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="assignRevealSelect">答案显示方式</label>
+            <select class="select" id="assignRevealSelect">
+              <option value="after_deadline" selected>截止后才显示答案（默认）</option>
+              <option value="immediately">交卷后立刻显示答案</option>
+              <option value="never">不显示答案</option>
+            </select>
+          </div>
+
+          <button class="btn btn-primary" id="submitAssignmentBtn" type="button" style="width:100%">生成打卡作业与链接</button>
+
+          <div id="assignSuccessBox" class="share-box hidden">
+            <h3>作业已生成</h3>
+            <div class="field">
+              <label>学生作答链接</label>
+              <div class="row">
+                <input class="input" id="shareUrlInput" type="text" readonly style="flex:1">
+                <button class="btn btn-sm" id="copyShareUrlBtn" type="button">复制链接</button>
+              </div>
+            </div>
+            <div class="field" style="margin-bottom:8px">
+              <label>微信群通知文案</label>
+              <textarea class="textarea" id="wechatNoticeInput" readonly style="min-height:84px"></textarea>
+            </div>
+            <button class="btn btn-primary btn-sm" id="copyWechatNoticeBtn" type="button">一键复制微信通知</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="section-title">
+            <span>2. 范围词库预览</span>
+            <span class="muted small" id="previewScopeCount">正在加载…</span>
+          </div>
+          <p class="muted small" id="previewScopeDesc">仅抽取已发布、含假名与释义、且未被排除测试的词条。</p>
+          <div class="word-preview-list" id="wordPreviewList"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 3: 作业列表与统计 -->
+    <section id="tabResults" class="hidden">
+      <div class="grid-2">
+        <div class="card">
+          <div class="section-title">
+            <span>我的作业</span>
+            <button class="btn btn-sm" id="refreshAssignmentsBtn" type="button">刷新</button>
+          </div>
+          <div class="class-list" id="assignmentList"></div>
+        </div>
+
+        <div class="card">
+          <div id="assignmentDetailEmpty" class="muted">请从左侧选择一份作业查看完成情况。</div>
+          <div id="assignmentDetailArea" class="hidden">
+            <div class="row-between" style="margin-bottom:10px">
+              <div>
+                <h2 id="detailTitle" style="font-size:18px;font-weight:800"></h2>
+                <p class="muted small" id="detailMeta"></p>
+              </div>
+              <div class="row">
+                <button class="btn btn-sm" id="detailCopyLinkBtn" type="button">复制链接</button>
+                <button class="btn btn-sm" id="detailExtendBtn" type="button">延长截止</button>
+                <button class="btn btn-sm" id="detailCloseBtn" type="button">关闭作业</button>
+                <button class="btn btn-danger btn-sm" id="detailRevokeBtn" type="button">重新生成链接</button>
+              </div>
+            </div>
+
+            <div class="stats-cards">
+              <div class="stat-card">
+                <div class="stat-num" id="statSubmitted">0</div>
+                <div class="stat-label">已交</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-num" id="statInProgress">0</div>
+                <div class="stat-label">做了一半</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-num" id="statUnsubmitted">0</div>
+                <div class="stat-label">未交</div>
+              </div>
+            </div>
+
+            <div class="row-between" style="margin-bottom:10px">
+              <span class="muted small">离开页面次数仅供参考，不自动扣分</span>
+              <div class="row">
+                <button class="btn btn-sm" id="copyUnsubmittedBtn" type="button">复制未交名单</button>
+                <button class="btn btn-sm" id="exportCsvBtn" type="button">导出 CSV</button>
+              </div>
+            </div>
+
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>学生</th>
+                    <th>状态</th>
+                    <th>最高分</th>
+                    <th>用时</th>
+                    <th>离开次数（仅供参考）</th>
+                    <th>作答次数</th>
+                    <th>操作</th>
+                  </tr>
+                </thead>
+                <tbody id="resultsTableBody"></tbody>
+              </table>
+            </div>
+
+            <div style="margin-top:18px">
+              <div class="section-title"><span>错得最多的词（前 10）</span></div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>日语</th>
+                      <th>假名</th>
+                      <th>释义</th>
+                      <th>错误 / 作答</th>
+                    </tr>
+                  </thead>
+                  <tbody id="missedWordsBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<!-- 逐题详情弹窗 -->
+<div class="modal-backdrop hidden" id="detailModal" role="dialog" aria-modal="true">
+  <div class="modal-card">
+    <div class="row-between" style="margin-bottom:12px">
+      <h3 id="modalStudentTitle" style="font-size:17px">作答详情</h3>
+      <button class="btn btn-sm" id="closeDetailModalBtn" type="button">关闭</button>
+    </div>
+    <p class="muted small" id="modalStudentMeta" style="margin-bottom:12px"></p>
+    <div id="modalItemsList"></div>
+  </div>
+</div>
+
+<!-- 延长截止时间弹窗 -->
+<div class="modal-backdrop hidden" id="extendModal" role="dialog" aria-modal="true">
+  <div class="modal-card" style="max-width:420px">
+    <div class="row-between" style="margin-bottom:12px">
+      <h3 style="font-size:17px">延长截止时间</h3>
+      <button class="btn btn-sm" id="closeExtendModalBtn" type="button">关闭</button>
+    </div>
+    <p class="muted small" style="margin-bottom:10px">若作业当前已关闭，延长截止时间后会自动重新开放。</p>
+    <div class="field">
+      <label for="extendDeadlineInput">新的截止时间（北京时间）</label>
+      <input class="input" id="extendDeadlineInput" type="datetime-local">
+    </div>
+    <div class="row" style="justify-content:flex-end">
+      <button class="btn btn-primary" id="confirmExtendBtn" type="button">确认延长</button>
+    </div>
+  </div>
+</div>
+
+<!-- 从本机点名名单导入弹窗 -->
+<div class="modal-backdrop hidden" id="localImportModal" role="dialog" aria-modal="true">
+  <div class="modal-card" style="max-width:440px">
+    <div class="row-between" style="margin-bottom:12px">
+      <h3 style="font-size:17px">从本机点名名单导入</h3>
+      <button class="btn btn-sm" id="closeLocalImportModalBtn" type="button">关闭</button>
+    </div>
+    <p class="muted small" style="margin-bottom:10px">选择本机随机点名中保存的班级名单，将先进入预览区供确认：</p>
+    <div id="localClassChoices" class="class-list"></div>
+  </div>
+</div>
+
+<div class="toast hidden" id="toast"></div>
+<script src="./teacher.js"></script>
+</body>
+</html>
