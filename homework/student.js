@@ -21,6 +21,10 @@
   var pendingStudent = null;
   var isSubmitting = false;
   var lastLeaveTs = 0;
+  var currentPin = '';
+  var pinTargetStudent = null;
+  var pinResumeMode = false;
+  var isVerifyingPin = false;
 
   function $(id) { return document.getElementById(id); }
 
@@ -39,13 +43,112 @@
   }
 
   function showOnlyView(viewId) {
-    var views = ['statusView', 'selectStudentView', 'quizView', 'reviewSubmitView', 'resultView'];
+    var views = ['statusView', 'selectStudentView', 'pinView', 'quizView', 'reviewSubmitView', 'resultView'];
     for (var i = 0; i < views.length; i++) {
       var node = $(views[i]);
       if (node) {
         if (views[i] === viewId) node.classList.remove('hidden');
         else node.classList.add('hidden');
       }
+    }
+  }
+
+  function pinStorageKey(studentId) {
+    return 'tangogo_hw_pin_v1_' + studentId;
+  }
+
+  function loadSavedPin(studentId) {
+    try {
+      if (!window.localStorage || !studentId) return '';
+      var val = window.localStorage.getItem(pinStorageKey(studentId));
+      return (val && /^[0-9]{4}$/.test(val)) ? val : '';
+    } catch (e) {
+      return '';
+    }
+  }
+
+  function savePinToLocal(studentId, pin) {
+    try {
+      if (!window.localStorage || !studentId || !pin) return;
+      window.localStorage.setItem(pinStorageKey(studentId), String(pin));
+    } catch (e) {}
+  }
+
+  function clearSavedPin(studentId) {
+    try {
+      if (!window.localStorage || !studentId) return;
+      window.localStorage.removeItem(pinStorageKey(studentId));
+    } catch (e) {}
+  }
+
+  function clearMemoryPin() {
+    currentPin = '';
+    var inp = $('pinInput');
+    if (inp) inp.value = '';
+  }
+
+  function formatPinError(res) {
+    var reason = res && res.reason ? String(res.reason) : '';
+    if (reason === 'wrong') {
+      var left = (res && res.attempts_left !== undefined && res.attempts_left !== null) ? res.attempts_left : 0;
+      return '个人码不对，还可以再试 ' + left + ' 次';
+    }
+    if (reason === 'locked') {
+      var sec = (res && res.locked_seconds) ? Number(res.locked_seconds) : 60;
+      var mins = Math.max(1, Math.ceil(sec / 60));
+      return '输错次数太多，已暂时锁定，请约 ' + mins + ' 分钟后再试，或联系老师';
+    }
+    if (reason === 'no_pin') {
+      return '老师还没有给你发个人码，请联系老师';
+    }
+    if (reason === 'invalid') {
+      return '名单可能已更新，请刷新页面后重试';
+    }
+    return '个人码校验失败，请重试';
+  }
+
+  async function verifyPinWithRetry(studentId, pin) {
+    var delays = [0, 1000, 2000];
+    var lastErr = null;
+    for (var attempt = 0; attempt < delays.length; attempt++) {
+      if (delays[attempt] > 0) await sleepMs(delays[attempt]);
+      try {
+        var resp = await sbClient.rpc('verify_student_pin', {
+          p_token: token,
+          p_student_id: studentId,
+          p_pin: pin
+        });
+        if (resp.error) throw resp.error;
+        return resp.data;
+      } catch (e) {
+        lastErr = e;
+        if (!isTransientNetworkError(e)) break;
+      }
+    }
+    throw lastErr;
+  }
+
+  function openPinView(stu, errorMsg, isResume) {
+    pinTargetStudent = stu;
+    pinResumeMode = !!isResume;
+    showOnlyView('pinView');
+    if ($('pinViewSubtitle')) {
+      $('pinViewSubtitle').textContent = '已选择：' + (stu && stu.display_name ? stu.display_name : '');
+    }
+    var errEl = $('pinErrorText');
+    if (errEl) {
+      if (errorMsg) {
+        errEl.textContent = errorMsg;
+        errEl.classList.remove('hidden');
+      } else {
+        errEl.textContent = '';
+        errEl.classList.add('hidden');
+      }
+    }
+    var inp = $('pinInput');
+    if (inp) {
+      inp.value = '';
+      try { inp.focus(); } catch (e) {}
     }
   }
 
@@ -324,32 +427,72 @@
         return;
       }
 
-      // 2c. 恢复未提交作答：start_assignment 失败时不悄悄回到选名字页
+      // 2c. 恢复未提交作答：若要求个人码则先确保有有效码，start_assignment 失败时不悄悄回到选名字页
       if (localState && localState.studentId && !localState.submitted) {
         var foundStu = findStudentById(localState.studentId);
         if (foundStu) {
-          var startResp = await sbClient.rpc('start_assignment', {
-            p_token: token,
-            p_student_id: foundStu.id
-          });
-          if (startResp.error) {
-            showStatus('无法恢复作答', mapPublicError(startResp.error), loadPublicAssignment);
+          if (assignmentData.require_pin) {
+            var savedPin = loadSavedPin(foundStu.id);
+            if (!savedPin) {
+              openPinView(foundStu, '', true);
+              return;
+            }
+            currentPin = savedPin;
+            await beginStudentAttempt(foundStu, savedPin, true);
             return;
           }
-          if (startResp.data) {
-            localState.submissionId = startResp.data.submission_id;
-            localState.attemptNo = startResp.data.attempt_no;
-            localState.attemptMode = assignmentData.attempt_mode;
-            saveLocalState(token, localState);
-            enterQuiz();
-            return;
-          }
+          clearMemoryPin();
+          await beginStudentAttempt(foundStu, null, true);
+          return;
         }
       }
 
       renderSelectStudentView();
     } catch (e) {
       showStatus('无法打开作业', mapPublicError(e), loadPublicAssignment);
+    }
+  }
+
+  async function beginStudentAttempt(stu, pinToSend, isResume) {
+    try {
+      var startResp = await sbClient.rpc('start_assignment', {
+        p_token: token,
+        p_student_id: stu.id,
+        p_pin: (assignmentData && assignmentData.require_pin) ? (pinToSend || null) : null
+      });
+      if (startResp.error) throw startResp.error;
+
+      if (startResp.data && startResp.data.pin_error) {
+        if (startResp.data.reason === 'wrong') {
+          clearSavedPin(stu.id);
+          clearMemoryPin();
+        }
+        openPinView(stu, formatPinError(startResp.data), isResume);
+        return;
+      }
+
+      if (startResp.data) {
+        var keepPrev = isResume || (localState && localState.studentId === stu.id && localState.submissionId === startResp.data.submission_id && !localState.submitted);
+        localState = {
+          studentId: stu.id,
+          studentName: stu.display_name,
+          submissionId: startResp.data.submission_id,
+          attemptNo: startResp.data.attempt_no,
+          attemptMode: assignmentData.attempt_mode,
+          answers: (keepPrev && localState && localState.answers) ? localState.answers : {},
+          leaveCount: (keepPrev && localState) ? (localState.leaveCount || 0) : 0,
+          submitted: false,
+          lastSubmittedId: localState ? localState.lastSubmittedId : null
+        };
+        saveLocalState(token, localState);
+        enterQuiz();
+      }
+    } catch (e) {
+      showStatus(isResume ? '无法恢复作答' : '无法开始作答', mapPublicError(e), function () {
+        if (isResume) loadPublicAssignment();
+        else if (assignmentData) renderSelectStudentView();
+        else loadPublicAssignment();
+      });
     }
   }
 
@@ -422,27 +565,30 @@
     $('okNameBtn').disabled = true;
     $('okNameBtn').textContent = '正在进入…';
     try {
-      var resp = await sbClient.rpc('start_assignment', {
-        p_token: token,
-        p_student_id: stu.id
-      });
-      if (resp.error) throw resp.error;
-      $('confirmNameModal').classList.add('hidden');
-
-      var prevSame = localState && localState.studentId === stu.id && localState.submissionId === resp.data.submission_id && !localState.submitted;
-      localState = {
-        studentId: stu.id,
-        studentName: stu.display_name,
-        submissionId: resp.data.submission_id,
-        attemptNo: resp.data.attempt_no,
-        attemptMode: assignmentData.attempt_mode,
-        answers: prevSame && localState.answers ? localState.answers : {},
-        leaveCount: prevSame ? (localState.leaveCount || 0) : 0,
-        submitted: false,
-        lastSubmittedId: localState ? localState.lastSubmittedId : null
-      };
-      saveLocalState(token, localState);
-      enterQuiz();
+      if (assignmentData && assignmentData.require_pin) {
+        var savedPin = loadSavedPin(stu.id);
+        if (savedPin) {
+          var vRes = await verifyPinWithRetry(stu.id, savedPin);
+          $('confirmNameModal').classList.add('hidden');
+          if (vRes && vRes.ok) {
+            currentPin = savedPin;
+            await beginStudentAttempt(stu, savedPin, false);
+          } else if (vRes && vRes.reason === 'wrong') {
+            clearSavedPin(stu.id);
+            clearMemoryPin();
+            openPinView(stu, '个人码已变更，请重新输入', false);
+          } else {
+            openPinView(stu, formatPinError(vRes), false);
+          }
+        } else {
+          $('confirmNameModal').classList.add('hidden');
+          openPinView(stu, '', false);
+        }
+      } else {
+        $('confirmNameModal').classList.add('hidden');
+        clearMemoryPin();
+        await beginStudentAttempt(stu, null, false);
+      }
     } catch (e) {
       $('confirmNameModal').classList.add('hidden');
       showStatus('无法开始作答', mapPublicError(e), function () {
@@ -454,6 +600,93 @@
       $('okNameBtn').textContent = '是我，开始作答';
     }
   });
+
+  async function handlePinSubmit() {
+    if (isVerifyingPin || !pinTargetStudent) return;
+    var inp = $('pinInput');
+    var pin = inp ? String(inp.value || '').replace(/\D/g, '').slice(0, 4) : '';
+    if (inp) inp.value = pin;
+    var errEl = $('pinErrorText');
+    if (pin.length !== 4) {
+      if (errEl) {
+        errEl.textContent = '请输入 4 位数字个人码';
+        errEl.classList.remove('hidden');
+      }
+      if (inp) { try { inp.focus(); } catch (e) {} }
+      return;
+    }
+
+    isVerifyingPin = true;
+    var subBtn = $('pinSubmitBtn');
+    if (subBtn) {
+      subBtn.disabled = true;
+      subBtn.textContent = '校验中…';
+    }
+    if (errEl) errEl.classList.add('hidden');
+
+    try {
+      var res = await verifyPinWithRetry(pinTargetStudent.id, pin);
+      if (res && res.ok) {
+        currentPin = pin;
+        savePinToLocal(pinTargetStudent.id, pin);
+        if (inp) inp.value = '';
+        await beginStudentAttempt(pinTargetStudent, pin, pinResumeMode);
+      } else {
+        if (res && res.reason === 'wrong') {
+          clearSavedPin(pinTargetStudent.id);
+          clearMemoryPin();
+        }
+        if (inp) {
+          inp.value = '';
+          try { inp.focus(); } catch (e) {}
+        }
+        if (errEl) {
+          errEl.textContent = formatPinError(res);
+          errEl.classList.remove('hidden');
+        }
+      }
+    } catch (e) {
+      if (errEl) {
+        errEl.textContent = mapPublicError(e);
+        errEl.classList.remove('hidden');
+      }
+    } finally {
+      isVerifyingPin = false;
+      if (subBtn) {
+        subBtn.disabled = false;
+        subBtn.textContent = '确定';
+      }
+    }
+  }
+
+  if ($('pinInput')) {
+    $('pinInput').addEventListener('input', function () {
+      var cleaned = String($('pinInput').value || '').replace(/\D/g, '').slice(0, 4);
+      if ($('pinInput').value !== cleaned) $('pinInput').value = cleaned;
+      if (cleaned.length === 4) {
+        handlePinSubmit();
+      }
+    });
+  }
+  if ($('pinSubmitBtn')) {
+    $('pinSubmitBtn').addEventListener('click', handlePinSubmit);
+  }
+  if ($('pinBackBtn')) {
+    $('pinBackBtn').addEventListener('click', function () {
+      clearMemoryPin();
+      pinTargetStudent = null;
+      pinResumeMode = false;
+      if (localState && !localState.submitted) {
+        localState.studentId = null;
+        localState.studentName = null;
+        localState.submissionId = null;
+        localState.answers = {};
+        localState.leaveCount = 0;
+        saveLocalState(token, localState);
+      }
+      renderSelectStudentView();
+    });
+  }
 
   function enterQuiz() {
     shuffledItems = buildShuffledItems(assignmentData.items, localState.studentId);
@@ -546,6 +779,7 @@
 
   $('switchStudentBtn').addEventListener('click', function () {
     if (!confirm('确定要换人吗？当前已选的答案将丢失。')) return;
+    clearMemoryPin();
     localState = {
       studentId: null,
       studentName: null,
@@ -778,13 +1012,32 @@
       await loadPublicAssignment();
       return;
     }
+    var pinToUse = null;
+    if (assignmentData && assignmentData.require_pin) {
+      pinToUse = currentPin || loadSavedPin(localState.studentId);
+      if (!pinToUse) {
+        var stuObj = findStudentById(localState.studentId) || { id: localState.studentId, display_name: localState.studentName || '' };
+        openPinView(stuObj, '', false);
+        return;
+      }
+    }
     $('retryAttemptBtn').disabled = true;
     try {
       var resp = await sbClient.rpc('start_assignment', {
         p_token: token,
-        p_student_id: localState.studentId
+        p_student_id: localState.studentId,
+        p_pin: pinToUse
       });
       if (resp.error) throw resp.error;
+      if (resp.data && resp.data.pin_error) {
+        if (resp.data.reason === 'wrong') {
+          clearSavedPin(localState.studentId);
+          clearMemoryPin();
+        }
+        var stuObj2 = findStudentById(localState.studentId) || { id: localState.studentId, display_name: localState.studentName || '' };
+        openPinView(stuObj2, formatPinError(resp.data), false);
+        return;
+      }
       localState.submissionId = resp.data.submission_id;
       localState.attemptNo = resp.data.attempt_no;
       localState.answers = {};
@@ -802,6 +1055,7 @@
   var switchResBtn = $('switchStudentResultBtn');
   if (switchResBtn) {
     switchResBtn.addEventListener('click', async function () {
+      clearMemoryPin();
       localState = {
         studentId: null,
         studentName: null,

@@ -83,6 +83,20 @@
         </div>
 
         <div id="classDetailArea" class="hidden">
+          <div class="pin-panel" id="pinControlPanel">
+            <div class="row-between" style="margin-bottom:8px">
+              <label class="pin-toggle-label">
+                <input type="checkbox" id="requirePinToggle">
+                <span>要求学生输入个人码（防冒名）</span>
+              </label>
+              <span class="muted small" id="pinSummaryHint"></span>
+            </div>
+            <div class="row">
+              <button class="btn btn-primary btn-sm" id="issueMissingPinsBtn" type="button">为未发码的学生生成码</button>
+              <button class="btn btn-danger btn-sm" id="issueAllPinsBtn" type="button">全班重新发码</button>
+            </div>
+          </div>
+
           <div class="field">
             <label for="pasteRosterInput">批量添加学生（支持换行、逗号、Excel/CSV 粘贴，自动去除学号与序号）</label>
             <textarea class="textarea" id="pasteRosterInput" placeholder="例如：&#10;1. 张三&#10;2. 李四&#10;或直接从 Excel 复制姓名列粘贴"></textarea>
@@ -362,6 +376,45 @@
     </div>
     <p class="muted small" style="margin-bottom:10px">选择本机随机点名中保存的班级名单，将先进入预览区供确认：</p>
     <div id="localClassChoices" class="class-list"></div>
+  </div>
+</div>
+
+<!-- 个人码生成结果弹窗（关闭后清空明文） -->
+<div class="modal-backdrop hidden" id="pinResultModal" role="dialog" aria-modal="true">
+  <div class="modal-card" style="max-width:480px">
+    <div class="row-between" style="margin-bottom:10px">
+      <h3 style="font-size:17px">个人码已生成</h3>
+      <button class="btn btn-sm" id="closePinResultModalBtn" type="button">关闭</button>
+    </div>
+    <p class="pin-warn-box">关闭后将无法再次查看，请立即复制或导出，并妥善保管（不要发到公开群里）。</p>
+    <div class="row" style="margin-bottom:10px">
+      <button class="btn btn-primary btn-sm" id="copyAllPinsBtn" type="button">复制全部</button>
+      <button class="btn btn-sm" id="downloadPinsCsvBtn" type="button">下载 CSV</button>
+      <span class="muted small">如码以 0 开头，请核对是否完整保留 4 位</span>
+    </div>
+    <div class="table-wrap" style="max-height:320px;overflow-y:auto">
+      <table style="min-width:260px">
+        <thead>
+          <tr><th>名字</th><th>个人码</th></tr>
+        </thead>
+        <tbody id="pinResultTableBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- 布置作业前未发码提醒弹窗 -->
+<div class="modal-backdrop hidden" id="missingPinWarnModal" role="dialog" aria-modal="true">
+  <div class="modal-card" style="max-width:420px">
+    <div class="row-between" style="margin-bottom:10px">
+      <h3 style="font-size:17px">部分学生尚未生成个人码</h3>
+      <button class="btn btn-sm" id="closeMissingPinModalBtn" type="button">取消</button>
+    </div>
+    <p class="muted" id="missingPinWarnText" style="margin-bottom:16px"></p>
+    <div class="row" style="justify-content:flex-end">
+      <button class="btn btn-primary" id="goIssuePinsBtn" type="button">先去发码</button>
+      <button class="btn" id="forceCreateAssignBtn" type="button">仍然布置</button>
+    </div>
   </div>
 </div>
 

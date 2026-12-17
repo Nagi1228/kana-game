@@ -116,6 +116,9 @@
   let currentMissedWords = [];
   let scopeUnitGroups = [];
   let previewSeq = 0;
+  let pinStatusMap = new Map();
+  let issuedPinsList = [];
+  let pendingAssignArgs = null;
 
   // DOM helpers
   const $ = (id) => document.getElementById(id);
@@ -144,6 +147,9 @@
     if (!msg) return fallback || '操作失败，请稍后重试';
     if (msg.includes('uq_class_students_active_name') || msg.toLowerCase().includes('duplicate key')) {
       return '该班级已有同名在班学生，请改名后再保存';
+    }
+    if ((err && err.code === '42501') || msg.toLowerCase().includes('permission denied') || msg.toLowerCase().includes('row-level security')) {
+      return '无权限';
     }
     if (/[\u4e00-\u9fa5]/.test(msg)) return msg;
     if (msg.toLowerCase().includes('fetch') || msg.toLowerCase().includes('network')) {
@@ -291,7 +297,7 @@
   async function loadClasses() {
     const { data, error } = await sbClient
       .from('classes')
-      .select('id, name, created_at')
+      .select('id, name, require_pin, created_at')
       .eq('teacher_id', currentUser.id)
       .order('created_at', { ascending: true });
     if (error) {
@@ -325,7 +331,11 @@
     classes.forEach(cls => {
       const btn = el('button', 'class-item' + (cls.id === selectedClassId ? ' active' : ''));
       btn.type = 'button';
-      btn.appendChild(el('span', 'class-item-name', cls.name));
+      const left = el('div', 'row', '');
+      left.appendChild(el('span', 'class-item-name', cls.name));
+      const pinTag = el('span', 'badge ' + (cls.require_pin ? 'badge-open' : 'badge-muted'), cls.require_pin ? '需个人码' : '免码');
+      left.appendChild(pinTag);
+      btn.appendChild(left);
       btn.appendChild(el('span', 'muted small', '管理 →'));
       btn.addEventListener('click', () => selectClass(cls.id));
       list.appendChild(btn);
@@ -340,7 +350,7 @@
       const { data, error } = await sbClient
         .from('classes')
         .insert({ teacher_id: currentUser.id, name })
-        .select('id, name')
+        .select('id, name, require_pin')
         .single();
       if (error) throw error;
       $('newClassName').value = '';
@@ -359,6 +369,7 @@
     renderClassList();
     const cls = classes.find(c => c.id === classId);
     $('selectedClassTitle').textContent = cls ? cls.name : '班级名单';
+    $('requirePinToggle').checked = !!(cls && cls.require_pin);
     $('classDetailArea').classList.remove('hidden');
     $('importPreviewBox').classList.add('hidden');
     pendingImportNames = [];
@@ -366,26 +377,52 @@
   }
 
   async function loadClassStudents(classId) {
-    const { data, error } = await sbClient
-      .from('class_students')
-      .select('id, display_name, sort_order, active')
-      .eq('class_id', classId)
-      .order('sort_order', { ascending: true })
-      .order('display_name', { ascending: true });
-    if (error) {
-      showToast(friendlyErr(error, '加载学生名单失败'));
+    const [stuResp, pinResp] = await Promise.all([
+      sbClient
+        .from('class_students')
+        .select('id, display_name, sort_order, active')
+        .eq('class_id', classId)
+        .order('sort_order', { ascending: true })
+        .order('display_name', { ascending: true }),
+      sbClient.rpc('get_class_pin_status', { p_class_id: classId })
+    ]);
+    if (stuResp.error) {
+      showToast(friendlyErr(stuResp.error, '加载学生名单失败'));
       return;
     }
-    classStudents = data || [];
+    classStudents = stuResp.data || [];
+    pinStatusMap = new Map();
+    if (!pinResp.error && Array.isArray(pinResp.data)) {
+      pinResp.data.forEach(p => {
+        pinStatusMap.set(p.student_id, p);
+      });
+    }
     renderStudents();
   }
 
   function renderStudents() {
+    const cls = classes.find(c => c.id === selectedClassId);
+    const reqPin = !!(cls && cls.require_pin);
     const active = classStudents.filter(s => s.active);
     const inactive = classStudents.filter(s => !s.active);
     $('activeStudentCount').textContent = String(active.length);
     $('inactiveStudentCount').textContent = String(inactive.length);
     $('studentQuotaHint').textContent = `总名单 ${classStudents.length} / ${planLimits.max_students_per_class} 人`;
+
+    let missingCnt = 0;
+    let lockedCnt = 0;
+    active.forEach(s => {
+      const st = pinStatusMap.get(s.id);
+      if (!st || !st.has_pin) missingCnt++;
+      else if (st.locked) lockedCnt++;
+    });
+    if (!reqPin) {
+      $('pinSummaryHint').textContent = '当前未启用个人码';
+    } else if (active.length === 0) {
+      $('pinSummaryHint').textContent = '暂无在班学生';
+    } else {
+      $('pinSummaryHint').textContent = `在班 ${active.length} 人 · 未发码 ${missingCnt} · 已锁定 ${lockedCnt}`;
+    }
 
     const activeList = $('activeStudentList');
     clearNode(activeList);
@@ -394,8 +431,23 @@
     } else {
       active.forEach((stu, idx) => {
         const row = el('div', 'student-row');
-        row.appendChild(el('span', 'student-name', `${idx + 1}. ${stu.display_name}`));
+        const left = el('div', 'row', '');
+        left.appendChild(el('span', 'student-name', `${idx + 1}. ${stu.display_name}`));
+        const st = pinStatusMap.get(stu.id);
+        if (st && st.locked) {
+          left.appendChild(el('span', 'badge badge-revoked', '已锁定'));
+        } else if (st && st.has_pin) {
+          left.appendChild(el('span', 'badge badge-open', '已发码'));
+        } else {
+          left.appendChild(el('span', 'badge badge-muted', '未发码'));
+        }
+        row.appendChild(left);
+
         const acts = el('div', 'student-actions');
+
+        const resetPinBtn = el('button', (st && st.locked) ? 'btn btn-danger btn-sm' : 'btn btn-sm', '重置码');
+        resetPinBtn.type = 'button';
+        resetPinBtn.addEventListener('click', () => resetSingleStudentPin(stu));
 
         const upBtn = el('button', 'btn btn-sm', '上移');
         upBtn.type = 'button';
@@ -415,7 +467,7 @@
         stopBtn.type = 'button';
         stopBtn.addEventListener('click', () => toggleStudentActive(stu, false));
 
-        acts.append(upBtn, downBtn, renameBtn, stopBtn);
+        acts.append(resetPinBtn, upBtn, downBtn, renameBtn, stopBtn);
         row.appendChild(acts);
         activeList.appendChild(row);
       });
@@ -433,6 +485,157 @@
       row.appendChild(reBtn);
       inactiveList.appendChild(row);
     });
+  }
+
+  $('requirePinToggle').addEventListener('change', async () => {
+    if (!selectedClassId) return;
+    const nextVal = $('requirePinToggle').checked;
+    if (!nextVal) {
+      if (!confirm('关闭后，任何拿到链接的人都可以选择任意名字作答，确定关闭吗？')) {
+        $('requirePinToggle').checked = true;
+        return;
+      }
+    }
+    $('requirePinToggle').disabled = true;
+    try {
+      const { error } = await sbClient
+        .from('classes')
+        .update({ require_pin: nextVal })
+        .eq('id', selectedClassId);
+      if (error) throw error;
+      const cls = classes.find(c => c.id === selectedClassId);
+      if (cls) cls.require_pin = nextVal;
+      renderClassList();
+      renderStudents();
+      if (nextVal) {
+        const active = classStudents.filter(s => s.active);
+        const missingCnt = active.filter(s => {
+          const st = pinStatusMap.get(s.id);
+          return !st || !st.has_pin;
+        }).length;
+        if (missingCnt > 0) {
+          showToast(`已开启个人码；有 ${missingCnt} 位学生还没有个人码，请先生成`);
+        } else {
+          showToast('已开启个人码');
+        }
+      } else {
+        showToast('已关闭个人码');
+      }
+    } catch (e) {
+      $('requirePinToggle').checked = !nextVal;
+      showToast(friendlyErr(e, '更新个人码开关失败'));
+    } finally {
+      $('requirePinToggle').disabled = false;
+    }
+  });
+
+  function openPinResultModal(rows) {
+    issuedPinsList = Array.isArray(rows) ? rows.slice() : [];
+    const tbody = $('pinResultTableBody');
+    clearNode(tbody);
+    issuedPinsList.forEach(item => {
+      const tr = document.createElement('tr');
+      tr.appendChild(el('td', '', item.display_name || ''));
+      tr.appendChild(el('td', 'pin-code-cell', item.pin || ''));
+      tbody.appendChild(tr);
+    });
+    $('pinResultModal').classList.remove('hidden');
+  }
+
+  $('closePinResultModalBtn').addEventListener('click', async () => {
+    $('pinResultModal').classList.add('hidden');
+    issuedPinsList = [];
+    clearNode($('pinResultTableBody'));
+    if (selectedClassId) await loadClassStudents(selectedClassId);
+  });
+
+  $('copyAllPinsBtn').addEventListener('click', () => {
+    if (issuedPinsList.length === 0) return;
+    const text = issuedPinsList.map(r => `${r.display_name}\t${r.pin}`).join('\n');
+    copyText(text, '全部个人码');
+  });
+
+  $('downloadPinsCsvBtn').addEventListener('click', () => {
+    if (issuedPinsList.length === 0) return;
+    const cls = classes.find(c => c.id === selectedClassId);
+    const clsName = (cls ? cls.name : '班级').replace(/[\\/:*?"<>|]/g, '_');
+    const dateStr = toBeijingInputValue(new Date()).slice(0, 10);
+    const esc = (v) => {
+      let s = String(v !== null && v !== undefined ? v : '');
+      if (/^[=+\-@]/.test(s)) s = "'" + s;
+      return `"${s.replace(/"/g, '""')}"`;
+    };
+    const lines = [['名字', '个人码'].map(esc).join(',')];
+    issuedPinsList.forEach(r => {
+      const pinStr = String(r.pin !== null && r.pin !== undefined ? r.pin : '').trim();
+      const pinCell = /^[0-9]{4}$/.test(pinStr) ? (`"=""${pinStr}"""`) : esc(pinStr);
+      lines.push(`${esc(r.display_name)},${pinCell}`);
+    });
+    const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `个人码_${clsName}_${dateStr}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  });
+
+  $('issueMissingPinsBtn').addEventListener('click', async () => {
+    if (!selectedClassId) return;
+    $('issueMissingPinsBtn').disabled = true;
+    try {
+      const { data, error } = await sbClient.rpc('issue_class_pins', {
+        p_class_id: selectedClassId,
+        p_mode: 'missing'
+      });
+      if (error) throw error;
+      const rows = Array.isArray(data) ? data : [];
+      if (rows.length === 0) {
+        showToast('所有在班学生均已有个人码');
+        return;
+      }
+      openPinResultModal(rows);
+    } catch (e) {
+      showToast(friendlyErr(e, '生成个人码失败'));
+    } finally {
+      $('issueMissingPinsBtn').disabled = false;
+    }
+  });
+
+  $('issueAllPinsBtn').addEventListener('click', async () => {
+    if (!selectedClassId) return;
+    if (!confirm('确定要全班重新发码吗？所有学生原来的码立即作废！')) return;
+    $('issueAllPinsBtn').disabled = true;
+    try {
+      const { data, error } = await sbClient.rpc('issue_class_pins', {
+        p_class_id: selectedClassId,
+        p_mode: 'all'
+      });
+      if (error) throw error;
+      const rows = Array.isArray(data) ? data : [];
+      if (rows.length === 0) {
+        showToast('当前没有在班学生');
+        return;
+      }
+      openPinResultModal(rows);
+    } catch (e) {
+      showToast(friendlyErr(e, '全班重新发码失败'));
+    } finally {
+      $('issueAllPinsBtn').disabled = false;
+    }
+  });
+
+  async function resetSingleStudentPin(stu) {
+    if (!confirm(`确定要重置学生「${stu.display_name}」的个人码吗？旧码将立即失效。`)) return;
+    try {
+      const { data, error } = await sbClient.rpc('reset_student_pin', { p_student_id: stu.id });
+      if (error) throw error;
+      openPinResultModal([{ display_name: stu.display_name, pin: data }]);
+    } catch (e) {
+      showToast(friendlyErr(e, '重置个人码失败'));
+    }
   }
 
   async function swapStudentOrder(a, b) {
@@ -625,7 +828,12 @@
       $('pasteRosterInput').value = '';
       $('importPreviewBox').classList.add('hidden');
       pendingImportNames = [];
-      showToast(`已导入 ${payload.length} 名学生`);
+      const cls = classes.find(c => c.id === selectedClassId);
+      if (cls && cls.require_pin) {
+        showToast(`已导入 ${payload.length} 名学生，请为新学生生成个人码`);
+      } else {
+        showToast(`已导入 ${payload.length} 名学生`);
+      }
       await loadClassStudents(selectedClassId);
     } catch (e) {
       showToast(friendlyErr(e, '导入名单失败'));
@@ -830,6 +1038,28 @@
     });
   }
 
+  async function executeCreateAssignment(args) {
+    $('submitAssignmentBtn').disabled = true;
+    $('submitAssignmentBtn').textContent = '正在生成题目…';
+    try {
+      const { data, error } = await sbClient.rpc('create_assignment', args);
+      if (error) throw error;
+
+      const shareUrl = `${SHARE_BASE_URL}${data.share_token}`;
+      $('shareUrlInput').value = shareUrl;
+      $('wechatNoticeInput').value =
+        `【班级打卡】${args.p_title}\n共 ${data.question_count} 题，截止时间：${formatBeijingTime(args.p_deadline)}（北京时间）\n请点击链接选择自己的名字开始作答：\n${shareUrl}`;
+      $('assignSuccessBox').classList.remove('hidden');
+      showToast(`作业已生成（共 ${data.question_count} 题）`);
+      await loadAssignments();
+    } catch (e) {
+      showToast(friendlyErr(e, '生成作业失败'));
+    } finally {
+      $('submitAssignmentBtn').disabled = false;
+      $('submitAssignmentBtn').textContent = '生成打卡作业与链接';
+    }
+  }
+
   $('submitAssignmentBtn').addEventListener('click', async () => {
     const classId = $('assignClassSelect').value;
     const title = $('assignTitleInput').value.trim();
@@ -845,34 +1075,57 @@
     if (!Number.isInteger(count) || count < 1 || count > 100) { showToast('题数需在 1 到 100 之间'); return; }
     if (!deadlineIso) { showToast('请选择有效的截止时间'); return; }
 
-    $('submitAssignmentBtn').disabled = true;
-    $('submitAssignmentBtn').textContent = '正在生成题目…';
-    try {
-      const { data, error } = await sbClient.rpc('create_assignment', {
-        p_class_id: classId,
-        p_title: title,
-        p_word_scope: scope,
-        p_question_count: count,
-        p_mix_jp_to_cn_ratio: ratio,
-        p_deadline: deadlineIso,
-        p_attempt_mode: attemptMode,
-        p_reveal_mode: revealMode
-      });
-      if (error) throw error;
+    const args = {
+      p_class_id: classId,
+      p_title: title,
+      p_word_scope: scope,
+      p_question_count: count,
+      p_mix_jp_to_cn_ratio: ratio,
+      p_deadline: deadlineIso,
+      p_attempt_mode: attemptMode,
+      p_reveal_mode: revealMode
+    };
 
-      const shareUrl = `${SHARE_BASE_URL}${data.share_token}`;
-      $('shareUrlInput').value = shareUrl;
-      $('wechatNoticeInput').value =
-        `【班级打卡】${title}\n共 ${data.question_count} 题，截止时间：${formatBeijingTime(deadlineIso)}（北京时间）\n请点击链接选择自己的名字开始作答：\n${shareUrl}`;
-      $('assignSuccessBox').classList.remove('hidden');
-      showToast(`作业已生成（共 ${data.question_count} 题）`);
-      await loadAssignments();
-    } catch (e) {
-      showToast(friendlyErr(e, '生成作业失败'));
-    } finally {
-      $('submitAssignmentBtn').disabled = false;
-      $('submitAssignmentBtn').textContent = '生成打卡作业与链接';
+    const cls = classes.find(c => c.id === classId);
+    if (cls && cls.require_pin) {
+      try {
+        const { data: pinRows, error: pinErr } = await sbClient.rpc('get_class_pin_status', { p_class_id: classId });
+        if (!pinErr && Array.isArray(pinRows)) {
+          const missingCnt = pinRows.filter(r => r.active && !r.has_pin).length;
+          if (missingCnt > 0) {
+            pendingAssignArgs = args;
+            $('missingPinWarnText').textContent = `有 ${missingCnt} 位学生还没有个人码，他们将无法作答。`;
+            $('missingPinWarnModal').classList.remove('hidden');
+            return;
+          }
+        }
+      } catch (e) {}
     }
+
+    await executeCreateAssignment(args);
+  });
+
+  $('closeMissingPinModalBtn').addEventListener('click', () => {
+    pendingAssignArgs = null;
+    $('missingPinWarnModal').classList.add('hidden');
+  });
+
+  $('goIssuePinsBtn').addEventListener('click', async () => {
+    const classId = pendingAssignArgs ? pendingAssignArgs.p_class_id : null;
+    pendingAssignArgs = null;
+    $('missingPinWarnModal').classList.add('hidden');
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === 'classes'));
+    $('tabClasses').classList.remove('hidden');
+    $('tabAssign').classList.add('hidden');
+    $('tabResults').classList.add('hidden');
+    if (classId) await selectClass(classId);
+  });
+
+  $('forceCreateAssignBtn').addEventListener('click', async () => {
+    const args = pendingAssignArgs;
+    pendingAssignArgs = null;
+    $('missingPinWarnModal').classList.add('hidden');
+    if (args) await executeCreateAssignment(args);
   });
 
   $('copyShareUrlBtn').addEventListener('click', () => copyText($('shareUrlInput').value, '链接'));
@@ -1033,7 +1286,9 @@
       const { data, error } = await sbClient.rpc('get_student_submission_detail', { p_submission_id: submissionId });
       if (error) throw error;
       $('modalStudentTitle').textContent = `${data.student_name || '学生'} · 第 ${data.attempt_no} 次作答`;
-      $('modalStudentMeta').textContent = `得分 ${data.score ?? '—'} 分（${data.correct_count ?? 0}/${data.total}） · 用时 ${formatDuration(data.duration_ms)} · 离开 ${data.leave_count || 0} 次（仅供参考）`;
+      const scoreDisp = (data.score !== null && data.score !== undefined) ? data.score : '—';
+      const correctDisp = (data.correct_count !== null && data.correct_count !== undefined) ? data.correct_count : 0;
+      $('modalStudentMeta').textContent = `得分 ${scoreDisp} 分（${correctDisp}/${data.total}） · 用时 ${formatDuration(data.duration_ms)} · 离开 ${data.leave_count || 0} 次（仅供参考）`;
 
       const mount = $('modalItemsList');
       clearNode(mount);
@@ -1150,7 +1405,7 @@
   $('exportCsvBtn').addEventListener('click', () => {
     const a = assignments.find(x => x.id === selectedAssignmentId);
     const esc = (v) => {
-      let s = String(v ?? '');
+      let s = String(v !== null && v !== undefined ? v : '');
       if (/^[=+\-@]/.test(s)) s = "'" + s;
       return `"${s.replace(/"/g, '""')}"`;
     };

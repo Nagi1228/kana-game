@@ -197,6 +197,20 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .badge-revoked { background: var(--danger-soft); color: var(--danger); }
 .badge-muted { background: var(--field); color: var(--muted); }
 
+.pin-panel {
+  border: 1px solid var(--line); background: var(--bg); border-radius: 12px;
+  padding: 12px; margin-bottom: 14px;
+}
+.pin-toggle-label {
+  display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; cursor: pointer;
+}
+.pin-toggle-label input { width: 17px; height: 17px; accent-color: var(--accent); cursor: pointer; }
+.pin-warn-box {
+  background: var(--warn-soft); color: var(--warn); border-radius: 10px;
+  padding: 9px 12px; font-size: 13px; font-weight: 600; margin-bottom: 10px;
+}
+.pin-code-cell { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 16px; font-weight: 800; letter-spacing: 0.14em; }
+
 .stats-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
 .stat-card { padding: 12px; border-radius: 12px; background: var(--bg); border: 1px solid var(--line); text-align: center; }
 .stat-num { font-size: 22px; font-weight: 850; }

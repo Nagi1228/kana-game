@@ -62,6 +62,21 @@
     <div class="name-grid" id="studentGrid"></div>
   </section>
 
+  <!-- 2b. 个人码输入页 -->
+  <section class="card center-box hidden" id="pinView">
+    <h2 id="pinViewTitle">请输入个人码</h2>
+    <p id="pinViewSubtitle" class="muted"></p>
+    <div class="pin-box">
+      <label class="pin-label" for="pinInput">请输入你的个人码（4 位数字）</label>
+      <input class="pin-input" id="pinInput" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="••••">
+      <p id="pinErrorText" class="pin-error hidden"></p>
+    </div>
+    <div class="modal-actions" style="max-width:320px;margin:0 auto">
+      <button class="btn" id="pinBackBtn" type="button">换人</button>
+      <button class="btn btn-primary" id="pinSubmitBtn" type="button">确定</button>
+    </div>
+  </section>
+
   <!-- 3. 答题页 -->
   <section class="card hidden" id="quizView">
     <div class="quiz-top">

@@ -194,3 +194,13 @@ button:focus-visible, input:focus-visible { outline: none; box-shadow: var(--rin
 
 .row-between { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .muted { color: var(--muted); }
+
+.pin-box { max-width: 320px; margin: 0 auto 18px; text-align: center; }
+.pin-label { display: block; font-size: 16px; font-weight: 700; margin-bottom: 10px; }
+.pin-input {
+  width: 100%; max-width: 220px; margin: 0 auto; display: block;
+  text-align: center; letter-spacing: 0.45em; font-size: 24px; font-weight: 800;
+  padding: 12px 14px; border-radius: 12px; border: 1.5px solid var(--line);
+  background: var(--bg); color: var(--ink);
+}
+.pin-error { color: var(--danger); font-size: 15px; font-weight: 600; margin-top: 10px; margin-bottom: 0; }
