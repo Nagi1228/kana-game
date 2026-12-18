@@ -38,6 +38,7 @@
     --tg-flash-bg: #e8f0ef; --tg-flash-border: #a9c9c5; --tg-flash-icon-bg: #f4f8f7; --tg-flash-icon: #2f5d62; --tg-flash-title: #1f3a3d; --tg-flash-sub: #4b6466;
     --tg-picker-bg: #f4e8de; --tg-picker-border: #e7d5c6; --tg-picker-icon-bg: #faf4ef; --tg-picker-icon: #b4553a; --tg-picker-title: #5c2a1b; --tg-picker-sub: #7a5546;
     --tg-hw-bg: #ececf5; --tg-hw-border: #c5c7e2; --tg-hw-icon-bg: #f5f6fb; --tg-hw-icon: #454b8c; --tg-hw-title: #282d5e; --tg-hw-sub: #545982;
+    --tg-train-bg: #f5efe2; --tg-train-border: #dfd1b4; --tg-train-icon-bg: #faf6ed; --tg-train-icon: #9a6518; --tg-train-title: #54360c; --tg-train-sub: #785b2c;
   }
   :root[data-theme="dark"] {
     --bg: #121210;
@@ -57,6 +58,7 @@
     --tg-flash-bg: #182423; --tg-flash-border: #2c4745; --tg-flash-icon-bg: #203130; --tg-flash-icon: #74a9ae; --tg-flash-title: #e3f0ef; --tg-flash-sub: #9cb8b6;
     --tg-picker-bg: #261e19; --tg-picker-border: #47362b; --tg-picker-icon-bg: #332720; --tg-picker-icon: #e08b72; --tg-picker-title: #f5e6de; --tg-picker-sub: #bca195;
     --tg-hw-bg: #1d1e2b; --tg-hw-border: #333754; --tg-hw-icon-bg: #26293d; --tg-hw-icon: #969ee6; --tg-hw-title: #e6e8fa; --tg-hw-sub: #a6abd4;
+    --tg-train-bg: #252017; --tg-train-border: #463a24; --tg-train-icon-bg: #322a1b; --tg-train-icon: #e0ad58; --tg-train-title: #f5ebd6; --tg-train-sub: #bfa982;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
@@ -119,6 +121,10 @@
   .tool-card.tc-hw .tool-icon { background: var(--tg-hw-icon-bg); color: var(--tg-hw-icon); }
   .tool-card.tc-hw h2 { color: var(--tg-hw-title); }
   .tool-card.tc-hw p { color: var(--tg-hw-sub); }
+  .tool-card.tc-train { background: var(--tg-train-bg); border-color: var(--tg-train-border); }
+  .tool-card.tc-train .tool-icon { background: var(--tg-train-icon-bg); color: var(--tg-train-icon); }
+  .tool-card.tc-train h2 { color: var(--tg-train-title); }
+  .tool-card.tc-train p { color: var(--tg-train-sub); }
   .tool-icon { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; margin-bottom: 14px; }
   .tool-icon svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
   .tool-card h2 { font-size: 19px; font-weight: 800; margin-bottom: 6px; }
@@ -177,6 +183,15 @@
       desc: '管理云端班级名单、按词书课次布置四选一打卡作业，查看提交进度、错词统计与逐题详情。',
       cta: '打开老师后台 →',
       icon: '<svg viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>'
+    },
+    {
+      id: 'verb-train',
+      cls: 'tc-train',
+      href: './verb-train/',
+      title: '动词变形小火车',
+      desc: '课堂练习：十一种变形，边答题边拼装小火车',
+      cta: '打开小火车 →',
+      icon: '<svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="10" rx="2"/><path d="M7 16v2M17 16v2M3 11h18M8 6V4h5v2"/><circle cx="7.5" cy="18.5" r="1.5"/><circle cx="16.5" cy="18.5" r="1.5"/></svg>'
     }
   ];
 
